@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -134,7 +134,7 @@
           
           <!-- Theme Switcher Button (Light / Dark) -->
           <button id="btn-toggle-theme" class="btn btn-theme" title="الوضع الفاتح / الداكن (Theme)">
-            <span id="theme-icon" class="theme-icon">☀️</span>
+            <span id="theme-icon" class="theme-icon">🌙</span>
           </button>
 
           <!-- Language Switcher Button (Available for both Client & Admin) -->
@@ -226,6 +226,26 @@
             </div>
           </div>
 
+          <!-- Prominent Upload Progress Card (Visible right above upload zone) -->
+          <div id="upload-progress-container" class="upload-progress-box hidden" role="status" aria-live="polite">
+            <div class="progress-header-row">
+              <div class="progress-title-wrap">
+                <span class="progress-pulse-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </span>
+                <span id="progress-filename" class="progress-title" dir="auto" data-i18n="uploading">جاري رفع الملفات...</span>
+              </div>
+              <span id="progress-percent" class="progress-ratio">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
           <!-- Drag and Drop Upload Zone -->
           <div class="glass-card upload-zone-card">
             <div id="drop-area" class="drop-zone" role="button" tabindex="0">
@@ -262,17 +282,6 @@
                   </svg>
                   <span data-i18n="btnTriggerCamera">تصوير مباشر بالكاميرا</span>
                 </button>
-              </div>
-            </div>
-
-            <!-- Upload Progress Bar Area -->
-            <div id="upload-progress-container" class="upload-progress-box hidden">
-              <div class="progress-info">
-                <span id="progress-filename" class="progress-title" dir="auto" data-i18n="uploading">جاري رفع الملفات...</span>
-                <span id="progress-percent" class="progress-ratio">0%</span>
-              </div>
-              <div class="progress-bar-bg">
-                <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
               </div>
             </div>
           </div>
@@ -463,17 +472,6 @@
             <!-- Table Responsive Wrapper -->
             <div class="table-responsive">
               <table class="dashboard-table">
-                <thead>
-                  <tr>
-                    <th data-i18n="thPreview">معاينة الملف</th>
-                    <th data-i18n="thFileName">اسم المستند والنوع</th>
-                    <th data-i18n="thDevice">معرّف الجهاز والعميل</th>
-                    <th data-i18n="thUploadTime">تاريخ ووقت الرفع</th>
-                    <th data-i18n="thRemaining">الوقت المتبقي للحذف</th>
-                    <th data-i18n="thFileSize">حجم الملف</th>
-                    <th data-i18n="thActions">الإجراءات</th>
-                  </tr>
-                </thead>
                 <tbody id="admin-table-body">
                   <!-- Populated by JS -->
                 </tbody>

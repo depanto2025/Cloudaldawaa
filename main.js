@@ -257,7 +257,7 @@ const TRANSLATIONS = {
 
 let isAdminMode = false;
 let currentLang = 'ar';
-let currentTheme = localStorage.getItem('cloud_doc_theme') || 'dark';
+let currentTheme = localStorage.getItem('cloud_doc_theme') || 'light';
 
 // DOM Element Selectors
 const DOM = {
@@ -379,6 +379,7 @@ let currentClientFiles = [];
 let allAdminFiles = [];
 let qrDataUrl = '';
 let currentPreviewFile = null;
+const sessionActiveIndexMap = new Map();
 
 // Helper: Translate text
 function t(key) {
@@ -807,9 +808,10 @@ async function handleFilesUpload(filesList) {
   const clientName = DOM.inputClientName ? DOM.inputClientName.value.trim() : '';
   const clientBranch = getClientBranch();
 
-  DOM.uploadProgressContainer.classList.remove('hidden');
+  DOM.uploadProgressContainer.classList.remove('hidden', 'is-complete');
   DOM.progressPercent.textContent = '0%';
   DOM.progressBarFill.style.width = '0%';
+  DOM.uploadProgressContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   let uploadedCount = 0;
 
@@ -831,6 +833,10 @@ async function handleFilesUpload(filesList) {
   }
 
   // Complete Animation
+  DOM.uploadProgressContainer.classList.add('is-complete');
+  DOM.progressFilename.textContent = currentLang === 'ar'
+    ? `تم رفع ${uploadedCount} من ${files.length} ملفات بنجاح ✓`
+    : `Uploaded ${uploadedCount} of ${files.length} files ✓`;
   DOM.progressPercent.textContent = '100%';
   DOM.progressBarFill.style.width = '100%';
   
@@ -845,8 +851,9 @@ async function handleFilesUpload(filesList) {
 
   setTimeout(() => {
     DOM.uploadProgressContainer.classList.add('hidden');
+    DOM.uploadProgressContainer.classList.remove('is-complete');
     DOM.progressBarFill.style.width = '0%';
-  }, 1200);
+  }, 1800);
 
   // Refresh client & admin views
   await refreshClientFiles();
@@ -997,46 +1004,66 @@ function getDirectDownloadUrl(file) {
   return file.url;
 }
 
-// Helper: Download a single file using direct browser download with native attachment headers
-function downloadSingleFile(file, triggerBtn) {
-  if (triggerBtn && triggerBtn.disabled) return;
+// Helper: Fetch file as local Blob and trigger a reliable same-origin download
+async function fetchAndTriggerDownload(file) {
+  if (!file || !file.url) return false;
+  try {
+    const response = await fetch(file.url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = file.fileName || 'document';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    return true;
+  } catch (err) {
+    console.warn('Blob download failed, falling back to direct URL:', err);
+    const downloadUrl = getDirectDownloadUrl(file);
+    downloadViaIframe(downloadUrl);
+    return false;
+  }
+}
 
-  const downloadUrl = getDirectDownloadUrl(file);
+// Helper: Download a single file reliably (safe for rapid consecutive clicks on multiple files)
+async function downloadSingleFile(file, triggerBtn) {
+  if (!file || !file.url) return;
+  if (triggerBtn && triggerBtn.dataset.downloading === '1') return;
 
+  let originalHtml = '';
   if (triggerBtn) {
+    triggerBtn.dataset.downloading = '1';
     triggerBtn.disabled = true;
     triggerBtn.classList.add('is-downloading');
-    const originalHtml = triggerBtn.innerHTML;
+    originalHtml = triggerBtn.innerHTML;
     triggerBtn.innerHTML = `
       <svg class="spin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
       </svg>
     `;
-
-    setTimeout(() => {
-      triggerBtn.classList.remove('is-downloading');
-      triggerBtn.classList.add('is-success');
-      triggerBtn.innerHTML = `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
-      `;
-      setTimeout(() => {
-        triggerBtn.classList.remove('is-success');
-        triggerBtn.innerHTML = originalHtml;
-        triggerBtn.disabled = false;
-      }, 1500);
-    }, 800);
   }
 
-  // Trigger native browser download directly via anchor
-  const a = document.createElement('a');
-  a.href = downloadUrl;
-  a.download = file.fileName;
-  a.rel = 'noopener';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  await fetchAndTriggerDownload(file);
+
+  if (triggerBtn) {
+    triggerBtn.classList.remove('is-downloading');
+    triggerBtn.classList.add('is-success');
+    triggerBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    `;
+    setTimeout(() => {
+      triggerBtn.classList.remove('is-success');
+      triggerBtn.innerHTML = originalHtml;
+      triggerBtn.disabled = false;
+      delete triggerBtn.dataset.downloading;
+    }, 1500);
+  }
 }
 
 // Helper: Download via isolated hidden iframe (prevents Chrome top-level navigation cancels)
@@ -1161,7 +1188,7 @@ async function downloadSessionAsZip(files, clientLabel, triggerBtn) {
   }
 }
 
-// Helper: Download all files for a specific client session separately via isolated iframes
+// Helper: Download all files for a specific client session separately using reliable Blob downloads
 async function downloadSessionFilesSeparately(files, clientLabel, triggerBtn) {
   if (!files || files.length === 0) return;
   if (triggerBtn && triggerBtn.disabled) return;
@@ -1196,11 +1223,10 @@ async function downloadSessionFilesSeparately(files, clientLabel, triggerBtn) {
       `;
     }
 
-    const downloadUrl = getDirectDownloadUrl(file);
-    downloadViaIframe(downloadUrl);
+    await fetchAndTriggerDownload(file);
 
     if (i < files.length - 1) {
-      await new Promise(r => setTimeout(r, 1200));
+      await new Promise(r => setTimeout(r, 500));
     }
   }
 
@@ -1580,6 +1606,37 @@ function clusterIntoClientSessions(filesInDate) {
   return sessions;
 }
 
+function isImageFile(file) {
+  return (file.mimeType && file.mimeType.startsWith('image/')) ||
+    /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.fileName || '');
+}
+
+function isPdfFile(file) {
+  return (file.mimeType && file.mimeType.includes('pdf')) ||
+    /\.pdf$/i.test(file.fileName || '');
+}
+
+function isOfficeFile(file) {
+  return /\.(docx?|xlsx?|pptx?)$/i.test(file.fileName || '');
+}
+
+function buildDirectPreviewMarkup(file) {
+  if (!file || !file.url) return '';
+  if (isImageFile(file)) {
+    return `<img src="${file.url}" alt="${file.fileName}" class="session-preview-img" />`;
+  }
+  if (isPdfFile(file)) {
+    return `<iframe src="${file.url}#toolbar=0&navpanes=0&view=Fit" class="session-preview-frame" title="${file.fileName}"></iframe>`;
+  }
+  if (isOfficeFile(file) && /^https?:\/\//i.test(file.url)) {
+    const gviewUrl = `https://docs.google.com/gview?url=${encodeURIComponent(file.url)}&embedded=true`;
+    return `<iframe src="${gviewUrl}" class="session-preview-frame" title="${file.fileName}"></iframe>`;
+  }
+  return `<iframe src="${file.url}" class="session-preview-frame" title="${file.fileName}"></iframe>`;
+}
+
+let activeKeyboardSessionHandler = null;
+
 function renderAdminFilesTable() {
   const searchTerm = DOM.adminSearchInput.value.trim().toLowerCase();
   const filterType = DOM.adminFilterType.value;
@@ -1708,104 +1765,68 @@ function renderAdminFilesTable() {
 
       const clientDisplayName = session.clientName ? session.clientName : t('unnamedClient');
 
+      const compactClientLabel = session.clientName
+        ? `${session.clientName} • ${session.deviceId}`
+        : session.deviceId;
+      const compactCountLabel = currentLang === 'ar'
+        ? `${session.files.length} ${session.files.length === 1 ? 'ملف' : 'ملفات'}`
+        : `${session.files.length} ${session.files.length === 1 ? 'file' : 'files'}`;
+
       sessionTr.innerHTML = `
         <td colspan="7">
-          <div class="client-session-bar centered-session-box ${isToday ? 'is-today-session-bar' : ''} ${isLatestClient ? 'latest-client-bar-glow' : ''}">
-            ${isLatestClient ? `
-              <div class="latest-client-top-banner">
-                <div class="latest-pulse-box">
-                  <span class="pulse-indicator-ring"></span>
-                  <span class="pulse-indicator"></span>
-                </div>
-                <span class="latest-banner-text">${t('latestClientBadge')}</span>
-                <span class="latest-banner-sub">${t('latestClientPrompt')}</span>
-              </div>
-            ` : ''}
+          <div class="client-session-bar compact-session-bar ${isToday ? 'is-today-session-bar' : ''} ${isLatestClient ? 'latest-client-bar-glow' : ''}">
+            <div class="session-compact-info">
+              ${isLatestClient ? `<span class="compact-live-pill"><span class="pulse-indicator"></span>${currentLang === 'ar' ? 'الأحدث' : 'Latest'}</span>` : ''}
+              <span class="device-chip compact-device-chip">📱 ${compactClientLabel}</span>
+              <span class="session-time-chip">🕒 ${formatSessionTime(session.latestTimestamp)}</span>
+              <span class="session-summary-chip">📁 ${compactCountLabel}</span>
+            </div>
 
-            <div class="session-device-header-center">
-              <div class="session-device-badge-box">
-                <div class="device-icon-circle">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
-                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-                    <line x1="12" y1="18" x2="12.01" y2="18"></line>
+            <div class="session-actions-group compact-actions">
+              ${session.files.length === 1 ? `
+                <button class="btn btn-session-download-single" title="${t('btnDownloadSingle')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                </div>
-                <div class="device-text-details">
-                  <span class="session-client-name" dir="auto">${clientDisplayName}</span>
-                  <span class="device-chip">📱 ${session.deviceId}</span>
-                </div>
-              </div>
-
-              <div class="session-meta-row-center">
-                ${isToday && !isLatestClient ? `
-                  <span class="session-today-chip">
-                    <span class="today-chip-star">✨</span>
-                    <span>${t('todayUploadsTag')}</span>
-                  </span>
-                ` : ''}
-
-                <span class="session-time-chip">
-                  <svg class="session-clock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
+                  <span>${currentLang === 'ar' ? 'تحميل' : 'Download'}</span>
+                </button>
+                <button class="btn btn-session-print" title="${t('btnPrintFile')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <rect x="6" y="14" width="12" height="8"></rect>
                   </svg>
-                  <span>${formatSessionTime(session.latestTimestamp)}</span>
-                </span>
-
-                <span class="session-summary-chip">
-                  <svg class="session-folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  <span>${t('btnPrint')}</span>
+                </button>
+              ` : `
+                <button class="btn btn-session-download-zip" title="${t('btnDownloadZip')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                  <span>${formatSessionSummary(session.files)}</span>
-                </span>
-              </div>
-
-              <div class="session-actions-group centered-actions">
-                ${session.files.length === 1 ? `
-                  <button class="btn btn-session-download-single" title="${t('btnDownloadSingle')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>${t('btnDownloadSingle')} (1)</span>
-                  </button>
-                  <button class="btn btn-session-print" title="${t('btnPrintFile')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                      <rect x="6" y="14" width="12" height="8"></rect>
-                    </svg>
-                    <span>${t('btnPrint')}</span>
-                  </button>
-                ` : `
-                  <button class="btn btn-session-download-zip" title="${t('btnDownloadZip')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>${t('btnDownloadZip')} (${session.files.length})</span>
-                  </button>
-                  <button class="btn btn-session-download-separate" title="${t('btnDownloadSeparate')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                      <polyline points="14 2 14 8 20 8"></polyline>
-                      <line x1="12" y1="18" x2="12" y2="12"></line>
-                      <line x1="9" y1="15" x2="15" y2="15"></line>
-                    </svg>
-                    <span>${t('btnDownloadSeparate')}</span>
-                  </button>
-                  <button class="btn btn-session-print" title="${t('btnPrintAll')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                      <rect x="6" y="14" width="12" height="8"></rect>
-                    </svg>
-                    <span>${t('btnPrintAll')} (${session.files.length})</span>
-                  </button>
-                `}
-              </div>
+                  <span>ZIP (${session.files.length})</span>
+                </button>
+                <button class="btn btn-session-download-separate" title="${t('btnDownloadSeparate')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="12" y1="18" x2="12" y2="12"></line>
+                    <line x1="9" y1="15" x2="15" y2="15"></line>
+                  </svg>
+                  <span>${currentLang === 'ar' ? 'منفصل' : 'Separate'}</span>
+                </button>
+                <button class="btn btn-session-print" title="${t('btnPrintAll')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <rect x="6" y="14" width="12" height="8"></rect>
+                  </svg>
+                  <span>${currentLang === 'ar' ? `طباعة (${session.files.length})` : `Print (${session.files.length})`}</span>
+                </button>
+              `}
             </div>
           </div>
         </td>
@@ -1843,126 +1864,220 @@ function renderAdminFilesTable() {
 
       DOM.adminTableBody.appendChild(sessionTr);
 
-      // 4. Render files belonging to this session with ACTION BUTTONS DIRECTLY UNDERNEATH
-      session.files.forEach((file, fileIdx) => {
-        const isLastFile = fileIdx === session.files.length - 1;
-        const fileTr = document.createElement('tr');
-        fileTr.className = `tr-session-member ${isToday ? 'is-today-file' : 'is-older-file'} ${isLatestClient ? 'is-latest-client-member' : ''} ${isLastFile ? 'is-last-of-session' : ''}`;
+      // 4. Render Unified Direct Preview Carousel for all files in this session
+      const sessionKey = `${session.deviceId}::${session.clientName || ''}`;
+      let activeIdx = sessionActiveIndexMap.get(sessionKey) || 0;
+      if (activeIdx >= session.files.length) activeIdx = 0;
+      if (activeIdx < 0) activeIdx = 0;
+      sessionActiveIndexMap.set(sessionKey, activeIdx);
 
-        const isImage = file.mimeType.startsWith('image/');
-        const expiry = formatRemainingTime(file.expiresAt);
+      const totalSessionSize = session.files.reduce((sum, f) => sum + (f.fileSize || 0), 0);
+      const previewTr = document.createElement('tr');
+      previewTr.className = `tr-session-member is-last-of-session ${isToday ? 'is-today-file' : 'is-older-file'} ${isLatestClient ? 'is-latest-client-member' : ''}`;
 
-        const thumbHtml = isImage
-          ? `<div class="table-thumb-cell" title="${t('btnPreview')}"><img src="${file.url}" alt="${file.fileName}" /></div>`
-          : `<div class="table-thumb-cell" title="${t('btnPreview')}"><span style="font-size:1.8rem">📄</span></div>`;
+      const hasMultiple = session.files.length > 1;
+      const totalFilesWord = currentLang === 'ar' ? 'ملفات' : 'files';
+      const totalSizeLabel = currentLang === 'ar' ? 'إجمالي الحجم' : 'Total size';
 
-        fileTr.innerHTML = `
-          <td colspan="7">
-            <div class="file-card-box ${isToday ? 'is-today-file-box' : ''}">
-              <div class="file-card-main-row">
-                <div class="file-card-thumb-wrap" title="${t('btnPreview')}">
-                  ${thumbHtml}
-                </div>
-                <div class="file-card-content">
-                  <div class="file-card-title-row">
-                    <span class="file-card-filename" title="${file.fileName}" dir="auto">${file.fileName}</span>
-                    ${isToday ? `<span class="chip-today-ribbon">✨ ${t('todayBadgeText')}</span>` : ''}
-                  </div>
-                  <div class="file-card-meta-chips">
-                    <span class="meta-chip chip-type">${isImage ? '🖼️ ' + t('imageType') : '📄 ' + t('pdfType')}</span>
-                    <span class="meta-chip chip-size">💾 ${formatFileSize(file.fileSize)}</span>
-                    <span class="meta-chip chip-device">👤 ${file.clientName ? file.clientName : t('unnamedClient')} (${file.deviceId})</span>
-                    <span class="meta-chip chip-time">🕒 ${formatDateTime(file.createdAt)}</span>
-                    <span class="meta-chip file-expiry-badge ${expiry.isUrgent ? 'expiring-soon' : ''}">⏳ ${expiry.text}</span>
-                  </div>
-                </div>
+      previewTr.innerHTML = `
+        <td colspan="7">
+          <div class="session-carousel-card mrs-style-card ${isToday ? 'is-today-file-box' : ''}" tabindex="0">
+            <!-- Top Clean White Preview Stage -->
+            <div class="session-preview-stage">
+              <div class="session-preview-topbar">
+                <span class="carousel-counter-pill">
+                  <span class="carousel-counter-text">${activeIdx + 1} / ${session.files.length}</span>
+                </span>
               </div>
 
-              <!-- Action buttons placed directly UNDERNEATH the file info -->
-              <div class="file-card-actions-row">
-                <div class="file-actions-btn-group">
-                  <button class="btn btn-doc-action btn-action-preview" title="${t('btnPreview')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                      <circle cx="12" cy="12" r="3"></circle>
-                    </svg>
-                    <span>${t('btnPreview')}</span>
-                  </button>
-                  <button class="btn btn-doc-action btn-action-print" title="${t('btnPrintFile')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                      <rect x="6" y="14" width="12" height="8"></rect>
-                    </svg>
-                    <span>${t('btnPrint')}</span>
-                  </button>
-                  <a href="${getDirectDownloadUrl(file)}" download="${file.fileName}" class="btn btn-doc-action btn-action-download" title="${t('btnDownloadFile')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>${t('btnDownloadSingle')}</span>
-                  </a>
-                  <button class="btn btn-doc-action btn-action-delete" title="${t('btnDelete')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="3 6 5 6 21 6"></polyline>
-                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                      <line x1="10" y1="11" x2="10" y2="17"></line>
-                      <line x1="14" y1="11" x2="14" y2="17"></line>
-                    </svg>
-                    <span>${t('btnDelete')}</span>
-                  </button>
-                </div>
+              ${hasMultiple ? `
+                <button type="button" class="carousel-nav-btn carousel-prev" title="${currentLang === 'ar' ? 'السابق (سهم يسار)' : 'Previous (Left Arrow)'}" aria-label="Previous">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                </button>
+                <button type="button" class="carousel-nav-btn carousel-next" title="${currentLang === 'ar' ? 'التالي (سهم يمين)' : 'Next (Right Arrow)'}" aria-label="Next">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </button>
+              ` : ''}
+
+              <div class="session-preview-viewport"></div>
+            </div>
+
+            <!-- Clean Navy Active File Bar (No clutter) -->
+            <div class="session-navy-bar">
+              <div class="navy-bar-info">
+                <span class="active-file-name" dir="auto"></span>
+                <span class="navy-size-pill"></span>
+              </div>
+
+              <div class="navy-bar-actions">
+                <button type="button" class="btn btn-navy-action btn-action-preview" title="${t('btnPreview')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <span>${t('btnPreview')}</span>
+                </button>
+                <button type="button" class="btn btn-navy-action btn-action-print" title="${t('btnPrintFile')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <rect x="6" y="14" width="12" height="8"></rect>
+                  </svg>
+                  <span>${t('btnPrint')}</span>
+                </button>
+                <button type="button" class="btn btn-navy-action btn-navy-orange btn-action-download" title="${t('btnDownloadFile')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>${t('btnDownloadSingle')}</span>
+                </button>
+                <button type="button" class="btn btn-navy-action btn-navy-danger btn-action-delete" title="${t('btnDelete')}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                </button>
               </div>
             </div>
-          </td>
-        `;
 
-        // Row Events
-        fileTr.querySelector('.table-thumb-cell').addEventListener('click', () => openPreviewModal(file));
-        fileTr.querySelector('.btn-action-preview').addEventListener('click', () => openPreviewModal(file));
-        fileTr.querySelector('.btn-action-print').addEventListener('click', () => printSingleFile(file));
-        fileTr.querySelector('.btn-action-download').addEventListener('click', (e) => {
-          const btn = e.currentTarget;
-          if (btn.classList.contains('is-downloading')) {
-            e.preventDefault();
-            return;
-          }
-          btn.classList.add('is-downloading');
-          const originalHtml = btn.innerHTML;
-          btn.innerHTML = `
-            <svg class="spin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
-            </svg>
-            <span>...</span>
-          `;
-          setTimeout(() => {
-            btn.classList.remove('is-downloading');
-            btn.classList.add('is-success');
-            btn.innerHTML = `
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-              <span>${currentLang === 'ar' ? 'تم ✓' : 'Done ✓'}</span>
-            `;
-            setTimeout(() => {
-              btn.classList.remove('is-success');
-              btn.innerHTML = originalHtml;
-            }, 1500);
-          }, 1000);
-        });
-        fileTr.querySelector('.btn-action-delete').addEventListener('click', async () => {
-          if (confirm(`${t('deleteConfirm')}${file.fileName}?`)) {
-            await storageManager.deleteFile(file.id);
-            showToast(t('deleteSuccess'), 'success');
-            await refreshAdminDashboard();
-            await refreshClientFiles();
-          }
-        });
+            <!-- Compact Thumbnail Strip at Bottom -->
+            <div class="session-files-bottom-strip">
+              <div class="bottom-files-list">
+                ${session.files.map((f, idx) => {
+                  const fImg = isImageFile(f);
+                  return `
+                    <div class="session-thumb-tile ${idx === activeIdx ? 'is-active' : ''}" data-file-index="${idx}" title="${f.fileName}">
+                      <button type="button" class="pill-download-btn tile-dl-corner" data-file-index="${idx}" title="${t('btnDownloadSingle')}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="13" height="13">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="7 10 12 15 17 10"></polyline>
+                          <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                      </button>
+                      <div class="tile-thumb-box">
+                        ${fImg ? `<img src="${f.url}" alt="${f.fileName}" />` : `<span class="tile-doc-icon">📄</span>`}
+                      </div>
+                      <span class="tile-name" dir="auto">${f.fileName}</span>
+                      <span class="tile-size-badge">${formatFileSize(f.fileSize)}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <div class="bottom-strip-footer">
+                <span>📁 ${session.files.length} ${totalFilesWord} • ${totalSizeLabel}: ${formatFileSize(totalSessionSize)}</span>
+                ${hasMultiple ? `<span class="kb-hint">${currentLang === 'ar' ? '⌨️ استخدم الأسهم يمين/شمال للتنقل' : '⌨️ Use ← → arrow keys to switch'}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        </td>
+      `;
 
-        DOM.adminTableBody.appendChild(fileTr);
+      const carouselCard = previewTr.querySelector('.session-carousel-card');
+      const viewport = previewTr.querySelector('.session-preview-viewport');
+      const counterText = previewTr.querySelector('.carousel-counter-text');
+      const activeNameEl = previewTr.querySelector('.active-file-name');
+      const navySizePill = previewTr.querySelector('.navy-size-pill');
+      const filePills = previewTr.querySelectorAll('.session-thumb-tile');
+
+      const renderActiveSlide = (idx) => {
+        activeIdx = ((idx % session.files.length) + session.files.length) % session.files.length;
+        sessionActiveIndexMap.set(sessionKey, activeIdx);
+        const file = session.files[activeIdx];
+
+        viewport.innerHTML = buildDirectPreviewMarkup(file);
+        counterText.textContent = `${activeIdx + 1} / ${session.files.length}`;
+        activeNameEl.textContent = file.fileName;
+        activeNameEl.title = file.fileName;
+        navySizePill.textContent = formatFileSize(file.fileSize);
+
+        filePills.forEach((pill, pIdx) => {
+          pill.classList.toggle('is-active', pIdx === activeIdx);
+        });
+      };
+
+      renderActiveSlide(activeIdx);
+
+      // Carousel Left / Right Arrows + Keyboard Navigation
+      const prevBtn = previewTr.querySelector('.carousel-prev');
+      const nextBtn = previewTr.querySelector('.carousel-next');
+      const stepSlide = (delta) => {
+        renderActiveSlide(activeIdx + delta);
+        activeKeyboardSessionHandler = stepSlide;
+      };
+      if (prevBtn) {
+        prevBtn.addEventListener('click', () => stepSlide(-1));
+      }
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => stepSlide(1));
+      }
+
+      // Set latest/first or hovered/focused session as active for keyboard Left/Right arrows
+      if (isLatestClient || !activeKeyboardSessionHandler) {
+        activeKeyboardSessionHandler = stepSlide;
+      }
+      carouselCard.addEventListener('mouseenter', () => {
+        activeKeyboardSessionHandler = stepSlide;
       });
+      carouselCard.addEventListener('focusin', () => {
+        activeKeyboardSessionHandler = stepSlide;
+      });
+      carouselCard.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          e.stopPropagation();
+          stepSlide(-1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          e.stopPropagation();
+          stepSlide(1);
+        }
+      });
+
+      // Bottom Thumbnail Tiles: click to switch preview, or click corner download icon to download that file
+      filePills.forEach((pill) => {
+        pill.addEventListener('click', (e) => {
+          if (e.target.closest('.pill-download-btn')) return;
+          const idx = Number(pill.dataset.fileIndex);
+          renderActiveSlide(idx);
+          activeKeyboardSessionHandler = stepSlide;
+        });
+      });
+
+      previewTr.querySelectorAll('.pill-download-btn').forEach((dlBtn) => {
+        dlBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = Number(dlBtn.dataset.fileIndex);
+          downloadSingleFile(session.files[idx], e.currentTarget);
+        });
+      });
+
+      // Active File Action Buttons
+      previewTr.querySelector('.btn-action-preview').addEventListener('click', () => {
+        openPreviewModal(session.files[activeIdx]);
+      });
+      previewTr.querySelector('.btn-action-print').addEventListener('click', () => {
+        printSingleFile(session.files[activeIdx]);
+      });
+      previewTr.querySelector('.btn-action-download').addEventListener('click', (e) => {
+        downloadSingleFile(session.files[activeIdx], e.currentTarget);
+      });
+      previewTr.querySelector('.btn-action-delete').addEventListener('click', async () => {
+        const targetFile = session.files[activeIdx];
+        if (confirm(`${t('deleteConfirm')}${targetFile.fileName}?`)) {
+          await storageManager.deleteFile(targetFile.id);
+          showToast(t('deleteSuccess'), 'success');
+          await refreshAdminDashboard();
+          await refreshClientFiles();
+        }
+      });
+
+      DOM.adminTableBody.appendChild(previewTr);
 
       // If this session was the Latest Client, add an explicit visual divider separating it from older clients
       if (isLatestClient) {
@@ -2024,24 +2139,28 @@ function openPreviewModal(file) {
   currentPreviewFile = file;
   DOM.previewFilename.textContent = file.fileName;
   DOM.previewFilemeta.textContent = `${formatFileSize(file.fileSize)} • ${file.mimeType}`;
-  DOM.btnDownloadPreview.href = getDirectDownloadUrl(file);
-  DOM.btnDownloadPreview.download = file.fileName;
+  DOM.btnDownloadPreview.href = '#';
+  DOM.btnDownloadPreview.onclick = (e) => {
+    e.preventDefault();
+    downloadSingleFile(file, DOM.btnDownloadPreview);
+  };
 
-  if (file.mimeType.startsWith('image/')) {
+  if (isImageFile(file)) {
     DOM.previewContentBox.innerHTML = `
-      <img src="${file.url}" alt="${file.fileName}" style="max-height:65vh; max-width:100%; border-radius:8px;" />
+      <img src="${file.url}" alt="${file.fileName}" style="max-height:70vh; max-width:100%; border-radius:8px; object-fit:contain;" />
     `;
-  } else if (file.mimeType.includes('pdf')) {
+  } else if (isPdfFile(file)) {
     DOM.previewContentBox.innerHTML = `
-      <iframe src="${file.url}" style="width:100%; height:65vh; border-radius:8px;" title="${file.fileName}"></iframe>
+      <iframe src="${file.url}#toolbar=1&navpanes=0&view=FitH" style="width:100%; height:70vh; border-radius:8px; border:none;" title="${file.fileName}"></iframe>
+    `;
+  } else if (isOfficeFile(file) && /^https?:\/\//i.test(file.url)) {
+    const gviewUrl = `https://docs.google.com/gview?url=${encodeURIComponent(file.url)}&embedded=true`;
+    DOM.previewContentBox.innerHTML = `
+      <iframe src="${gviewUrl}" style="width:100%; height:70vh; border-radius:8px; border:none;" title="${file.fileName}"></iframe>
     `;
   } else {
     DOM.previewContentBox.innerHTML = `
-      <div style="text-align:center; padding:40px; color:var(--text-muted);">
-        <div style="font-size:3rem; margin-bottom:12px;">📁</div>
-        <p>نوع الملف لا يدعم المعاينة المباشرة في المتصفح.</p>
-        <p>يمكنك تحميل الملف لمعاينته على جهازك.</p>
-      </div>
+      <iframe src="${file.url}" style="width:100%; height:70vh; border-radius:8px; border:none;" title="${file.fileName}"></iframe>
     `;
   }
 
@@ -2052,6 +2171,18 @@ function openPreviewModal(file) {
 // Event Listeners
 // ==========================================================================
 function attachEventListeners() {
+  // Global keyboard arrow navigation for active session preview carousel
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (DOM.modalPreview && !DOM.modalPreview.classList.contains('hidden')) return;
+    if (typeof activeKeyboardSessionHandler === 'function') {
+      e.preventDefault();
+      activeKeyboardSessionHandler(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+
   // Theme Switcher (Light / Dark)
   if (DOM.btnToggleTheme) {
     DOM.btnToggleTheme.addEventListener('click', toggleTheme);
