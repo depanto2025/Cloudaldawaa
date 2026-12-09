@@ -2316,8 +2316,16 @@ function attachEventListeners() {
     DOM.fileInputMultiple.click();
   });
 
-  DOM.btnBrowseFiles.addEventListener('click', () => DOM.fileInputMultiple.click());
-  DOM.btnTriggerCamera.addEventListener('click', () => DOM.fileInputCamera.click());
+  const triggerPickerWithFeedback = (btn, inputEl) => {
+    btn.classList.add('is-opening');
+    inputEl.click();
+    const clear = () => btn.classList.remove('is-opening');
+    window.addEventListener('focus', clear, { once: true });
+    setTimeout(clear, 1500);
+  };
+
+  DOM.btnBrowseFiles.addEventListener('click', () => triggerPickerWithFeedback(DOM.btnBrowseFiles, DOM.fileInputMultiple));
+  DOM.btnTriggerCamera.addEventListener('click', () => triggerPickerWithFeedback(DOM.btnTriggerCamera, DOM.fileInputCamera));
 
   DOM.fileInputMultiple.addEventListener('change', (e) => {
     handleFilesUpload(e.target.files);

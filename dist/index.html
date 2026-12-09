@@ -101,8 +101,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <!-- CSS Stylesheet -->
-  <script type="module" crossorigin src="/assets/index-DWZu8coh.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-DQKospfo.css">
+  <script type="module" crossorigin src="/assets/index-AH4OZbHi.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-Cb3zZ04n.css">
 </head>
 <body class="mode-client">
   <!-- App Wrapper -->
@@ -228,28 +228,37 @@
 
           <!-- Prominent Upload Progress Card (Visible right above upload zone) -->
           <div id="upload-progress-container" class="upload-progress-box hidden" role="status" aria-live="polite">
-            <div class="progress-header-row">
-              <div class="progress-title-wrap">
-                <span class="progress-pulse-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                    <polyline points="17 8 12 3 7 8"/>
-                    <line x1="12" y1="3" x2="12" y2="15"/>
-                  </svg>
-                </span>
-                <span id="progress-filename" class="progress-title" dir="auto" data-i18n="uploading">جاري رفع الملفات...</span>
+            <div class="progress-visual-row">
+              <div class="loader-prism-wrap" aria-hidden="true">
+                <img src="/assets/mascot-turbo-beam.jpg" alt="" class="loader-turbo-img" />
+                <img src="/assets/cloud-loader-prism.jpg" alt="" class="loader-prism-img" />
+                <img src="/assets/admin-verified-seal.jpg" alt="" class="loader-seal-img" />
               </div>
-              <span id="progress-percent" class="progress-ratio">0%</span>
-            </div>
-            <div class="progress-bar-bg">
-              <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+              <div class="progress-main-col">
+                <div class="progress-header-row">
+                  <div class="progress-title-wrap">
+                    <span class="progress-pulse-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                      </svg>
+                    </span>
+                    <span id="progress-filename" class="progress-title" dir="auto" data-i18n="uploading">جاري رفع الملفات...</span>
+                  </div>
+                  <span id="progress-percent" class="progress-ratio">0%</span>
+                </div>
+                <div class="progress-bar-bg">
+                  <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+                </div>
+              </div>
             </div>
           </div>
 
           <!-- Drag and Drop Upload Zone -->
           <div class="glass-card upload-zone-card">
             <div id="drop-area" class="drop-zone" role="button" tabindex="0">
-              <input type="file" id="file-input-multiple" multiple accept="image/*,application/pdf,.doc,.docx" class="hidden-input">
+              <input type="file" id="file-input-multiple" multiple accept="image/*,.pdf" class="hidden-input">
               <input type="file" id="file-input-camera" accept="image/*" capture="environment" class="hidden-input">
               
               <div class="drop-illustration">
@@ -348,24 +357,6 @@
                   </svg>
                   <span data-i18n="btnTriggerCamera">تصوير مباشر بالكاميرا</span>
                 </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Nano Banana 3D Visual Showcase Strip -->
-          <div class="nano-showcase-strip" aria-hidden="true">
-            <div class="nano-visual-card">
-              <img src="/assets/hero-cloud-vault.jpg" alt="Cloud Vault Security" class="nano-visual-img" loading="lazy" />
-              <div class="nano-visual-caption">
-                <strong data-i18n="nanoVaultTitle">رفع سحابي مشفر وآمن</strong>
-                <span data-i18n="nanoVaultDesc">وصول فوري لملفات التأمين والروشتات عبر 4 مسارات متوازية</span>
-              </div>
-            </div>
-            <div class="nano-visual-card">
-              <img src="/assets/mascot-sticker.jpg" alt="Pharmacy Cloud Mascot" class="nano-visual-img" loading="lazy" />
-              <div class="nano-visual-caption">
-                <strong data-i18n="nanoMascotTitle">استقبال ذكي لكل فرع</strong>
-                <span data-i18n="nanoMascotDesc">صوّر وصفتك أو بطاقتك وتصل الصيدلي في لحظتها</span>
               </div>
             </div>
           </div>
@@ -567,6 +558,7 @@
           <div class="glass-card files-table-card">
             <div class="table-header-title">
               <div class="table-title-group">
+                <img src="/assets/admin-verified-seal.jpg" alt="" class="admin-seal-thumb" aria-hidden="true" />
                 <h3 data-i18n="tableHeaderTitle">سجل المستندات المرفوعة</h3>
                 <span id="filtered-files-count" class="badge-tag">0 نتائج</span>
               </div>
