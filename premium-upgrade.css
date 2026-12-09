@@ -103,29 +103,81 @@ html[data-theme="light"] .glass-card.upload-zone-card {
   box-shadow: inset 0 0 36px rgba(255, 107, 0, 0.09);
 }
 
-.drop-illustration .icon-circle-3d {
-  width: 112px;
-  height: 112px;
-  margin: 0 auto 16px;
+/* Interactive Cartoon Cloud Mascot ("كلاودي") */
+.cloud-mascot {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  animation: floatCloud 4.5s ease-in-out infinite;
+  gap: 8px;
+  margin: 0 auto 12px;
 }
 
-.drop-illustration .icon-circle-3d svg {
-  width: 100%;
-  height: 100%;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+.mascot-svg {
+  width: 152px;
+  height: 128px;
+  overflow: visible;
 }
 
-.drop-zone:hover .icon-circle-3d svg {
-  transform: scale(1.07) translateY(-4px);
+#mascot-character {
+  transform-origin: 90px 80px;
+  animation: mascotFloat 4s ease-in-out infinite;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes floatCloud {
+#mascot-pupils {
+  transition: transform 0.12s ease-out;
+}
+
+#mascot-arm-left,
+#mascot-arm-right {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.cloud-mascot.state-excited #mascot-character {
+  transform: scale(1.07) translateY(-6px);
+}
+
+.cloud-mascot.state-excited #mascot-arm-left {
+  transform: rotate(-28deg) translateY(-6px);
+}
+
+.cloud-mascot.state-excited #mascot-arm-right {
+  transform: rotate(28deg) translateY(-6px);
+}
+
+.cloud-mascot.state-attentive #mascot-character {
+  transform: rotate(-3deg) translateY(3px);
+}
+
+.cloud-mascot.state-uploading #mascot-character {
+  animation: mascotWork 0.55s ease-in-out infinite alternate;
+}
+
+.cloud-mascot.state-success #mascot-success-badge {
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+
+.mascot-speech {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 107, 0, 0.12);
+  color: #EA580C;
+  border: 1px solid rgba(255, 107, 0, 0.24);
+}
+
+@keyframes mascotFloat {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes mascotWork {
+  from { transform: translateY(0px) scale(1); }
+  to { transform: translateY(-8px) scale(1.04); }
 }
 
 /* 5. Tactile Spring Buttons & Empty State Polish */
@@ -436,6 +488,81 @@ html[data-theme="light"] .split-resizer {
   }
   .split-resizer {
     display: none;
+  }
+}
+
+/* Nano Banana 3D Showcase Strip & Empty Vault Media */
+.nano-showcase-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 18px 0 22px;
+}
+
+.nano-visual-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+html[data-theme="dark"] .nano-visual-card {
+  background: rgba(19, 36, 64, 0.72);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.nano-visual-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px rgba(255, 107, 0, 0.14);
+}
+
+.nano-visual-img {
+  width: 78px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.nano-visual-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nano-visual-caption strong {
+  font-size: 0.86rem;
+}
+
+.nano-visual-caption span {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.empty-vault-media {
+  width: 132px;
+  height: 98px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(11, 25, 44, 0.12);
+}
+
+.empty-vault-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .nano-showcase-strip {
+    grid-template-columns: 1fr;
   }
 }
 

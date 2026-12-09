@@ -7,7 +7,7 @@ import { storageManager, getOrCreateDeviceId, THREE_DAYS_MS, getRetentionSetting
 const TRANSLATIONS = {
   ar: {
     appTitle: 'مخزن المستندات',
-    badgeStorage: 'سوبر بيز',
+    badgeStorage: '',
     appSubtitle: 'مخزن المستندات والتأمين السحابي الذكي',
     tabClient: 'واجهة العميل',
     tabDashboard: 'الداشبورد (الإدارة)',
@@ -38,7 +38,7 @@ const TRANSLATIONS = {
     labelDaysPdf: 'مدة الـ PDF (أيام):',
     btnSaveRetention: 'تطبيق المدة',
     retentionSaved: 'تم تحديث فترات الحفظ بنجاح!',
-    dropTitle: 'اسحب وأفلت الملفات هنا، أو اضغط للاختيار',
+    dropTitle: 'أرفق ملفاتك أو صوّرها مباشرة',
     dropSubtitle: 'ندعم صور التأمين والبطاقات (JPG, PNG) والمستندات (PDF)',
     btnBrowseFiles: 'اختيار ملفات من الجهاز',
     btnTriggerCamera: 'تصوير مباشر بالكاميرا',
@@ -46,7 +46,7 @@ const TRANSLATIONS = {
     clientSectionTitle: 'المستندات التي قمت برفعها',
     clientSectionDesc: 'المستندات المحفوظة بأمان في السيرفر السحابي.',
     emptyClientTitle: 'لم تقم برفع أي ملفات حتى الآن',
-    emptyClientDesc: 'قم بسحب ملفات التأمين أو الهوية أو الضغط على زر الاختيار أعلاه لرفعها فوراً.',
+    emptyClientDesc: 'اضغط على اختيار الملفات أو الكاميرا أعلاه لرفع مستندات التأمين والهوية فوراً.',
     statTotalFilesLabel: 'إجمالي الملفات (آخر 3 أيام)',
     statTotalFilesHint: 'الملفات النشطة المرفوعة',
     statDevicesLabel: 'الأجهزة والعملاء المتصلين',
@@ -77,7 +77,7 @@ const TRANSLATIONS = {
     adminEmptyDesc: 'عندما يقوم العملاء بمسح الباركود ورفع المستندات، ستظهر جميعها هنا مع العداد التنازلي.',
     footerCopy: 'مخزن المستندات © 2026 - نظام الرفع السريع لشركات التأمين والخدمات',
     footerTtl: 'صلاحية المستندات: 3 أيام (72 ساعة)',
-    footerSqlLink: 'كود إعداد Supabase SQL ⚡',
+    footerSqlLink: 'إعدادات التخزين السحابي ⚡',
     qrModalTitle: 'باركود استقبال العملاء (QR Code)',
     qrStandService: 'خدمة العملاء الذكية',
     qrStandTitle: 'امسح الباركود لرفع مستنداتك وأوراق التأمين',
@@ -90,7 +90,7 @@ const TRANSLATIONS = {
     btnCopyUrl: 'نسخ رابط العميل',
     previewTitle: 'معاينة الملف',
     btnDownloadFile: 'تحميل الملف إلى جهازك',
-    settingsModalTitle: 'إعدادات ربط Supabase والتخزين السحابي',
+    settingsModalTitle: 'إعدادات التخزين السحابي',
     tabApiKeys: 'مفاتيح الربط (API Keys)',
     tabSqlCode: 'كود SQL الجاهز (3 أيام TTL)',
     settingsDesc: 'التطبيق يعمل حالياً بوضع التخزين المؤقت المحلي. لربطه بقاعدة بيانات Supabase الخاصة بك وحفظ الملفات في Supabase Storage، ضع بيانات مشروعك هنا:',
@@ -123,7 +123,7 @@ const TRANSLATIONS = {
     clientSessionLabel: 'جلسة رفع للعميل',
     // PIN Modal
     pinModalTitle: 'التحقق من رقم الحماية 🔒',
-    pinModalDesc: 'هذا القسم محمي برقم حماية. أدخل الرمز للمتابعة إلى إعدادات Supabase:',
+    pinModalDesc: 'هذا القسم محمي برقم حماية. أدخل الرمز للمتابعة إلى إعدادات التخزين السحابي:',
     pinPlaceholder: 'أدخل رقم الحماية...',
     btnSubmitPin: 'تأكيد ودخول',
     btnCancelPin: 'إلغاء',
@@ -131,7 +131,7 @@ const TRANSLATIONS = {
   },
   en: {
     appTitle: 'DocCloud',
-    badgeStorage: 'Supabase',
+    badgeStorage: '',
     appSubtitle: 'Smart Cloud Document & Insurance Vault',
     tabClient: 'Client Portal',
     tabDashboard: 'Admin Dashboard',
@@ -162,7 +162,7 @@ const TRANSLATIONS = {
     labelDaysPdf: 'PDF Duration (Days):',
     btnSaveRetention: 'Apply Duration',
     retentionSaved: 'Retention periods updated successfully!',
-    dropTitle: 'Drag & drop files here, or click to browse',
+    dropTitle: 'Tap to attach files or snap a photo',
     dropSubtitle: 'Supports insurance cards, photos (JPG, PNG) and documents (PDF)',
     btnBrowseFiles: 'Browse Files from Device',
     btnTriggerCamera: 'Take Live Photo (Camera)',
@@ -170,7 +170,7 @@ const TRANSLATIONS = {
     clientSectionTitle: 'Documents You Have Uploaded',
     clientSectionDesc: 'Documents securely stored in the cloud vault.',
     emptyClientTitle: 'No documents uploaded yet',
-    emptyClientDesc: 'Drag insurance papers, IDs, or tap the browse button above to upload immediately.',
+    emptyClientDesc: 'Tap Choose Files or Camera above to upload insurance papers and IDs.',
     statTotalFilesLabel: 'Total Files (Last 3 Days)',
     statTotalFilesHint: 'Active uploaded documents',
     statDevicesLabel: 'Connected Devices & Clients',
@@ -201,7 +201,7 @@ const TRANSLATIONS = {
     adminEmptyDesc: 'Once customers scan the QR code and submit documents, they will appear here with live countdowns.',
     footerCopy: 'DocCloud © 2026 - Fast Document Dispatch System',
     footerTtl: 'Document Retention: 3 Days (72 Hours)',
-    footerSqlLink: 'Supabase SQL Setup Code ⚡',
+    footerSqlLink: 'Cloud Storage Setup ⚡',
     qrModalTitle: 'Customer Reception QR Code',
     qrStandService: 'Smart Customer Service',
     qrStandTitle: 'Scan QR Code to Upload Insurance & Documents',
@@ -214,7 +214,7 @@ const TRANSLATIONS = {
     btnCopyUrl: 'Copy Client Link',
     previewTitle: 'File Preview',
     btnDownloadFile: 'Download to Device',
-    settingsModalTitle: 'Supabase Cloud Storage Settings',
+    settingsModalTitle: 'Cloud Storage Settings',
     tabApiKeys: 'API Credentials',
     tabSqlCode: 'SQL Schema (3-Day TTL)',
     settingsDesc: 'Currently in local mock storage mode. To link your Supabase project and store files in Supabase Storage, enter your project details here:',
@@ -759,13 +759,8 @@ async function refreshClientFiles() {
   if (currentClientFiles.length === 0) {
     DOM.clientFilesList.innerHTML = `
       <div class="empty-state-card">
-        <div class="empty-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <line x1="12" y1="18" x2="12" y2="12"/>
-            <line x1="9" y1="15" x2="15" y2="15"/>
-          </svg>
+        <div class="empty-vault-media">
+          <img src="/assets/empty-vault-3d.jpg" alt="DocCloud Vault" class="empty-vault-img" loading="lazy" />
         </div>
         <h4>${t('emptyClientTitle')}</h4>
         <p>${t('emptyClientDesc')}</p>

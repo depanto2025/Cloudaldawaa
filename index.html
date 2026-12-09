@@ -124,7 +124,6 @@
           <div class="brand-text">
             <h1 class="brand-title">
               <span data-i18n="appTitle">مخزن المستندات</span>
-              <span class="badge-tag admin-only" data-i18n="badgeStorage">سوبر بيز</span>
             </h1>
             <p class="brand-subtitle admin-only" data-i18n="appSubtitle">مخزن المستندات السحابي الذكي</p>
           </div>
@@ -196,7 +195,7 @@
           </button>
 
           <!-- Admin-Only Settings Button -->
-          <button id="btn-settings" class="btn btn-ghost admin-only" title="إعدادات التخزين و Supabase">
+          <button id="btn-settings" class="btn btn-ghost admin-only" title="إعدادات التخزين السحابي">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
               <circle cx="12" cy="12" r="3"/>
@@ -254,37 +253,82 @@
               <input type="file" id="file-input-camera" accept="image/*" capture="environment" class="hidden-input">
               
               <div class="drop-illustration">
-                <div class="icon-circle-3d" aria-hidden="true">
-                  <svg viewBox="0 0 120 120" fill="none">
+                <div id="cloud-mascot" class="cloud-mascot state-idle" aria-hidden="true">
+                  <svg viewBox="0 0 180 150" fill="none" class="mascot-svg">
                     <defs>
-                      <radialGradient id="cloudDisc" cx="50%" cy="45%" r="50%">
+                      <radialGradient id="mascotAura" cx="50%" cy="50%" r="50%">
                         <stop offset="0%" stop-color="#FFEAD5"/>
-                        <stop offset="100%" stop-color="#FED7AA"/>
+                        <stop offset="100%" stop-color="#FED7AA" stop-opacity="0.45"/>
                       </radialGradient>
-                      <linearGradient id="cloudBody" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <linearGradient id="mascotBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stop-color="#FFFFFF"/>
-                        <stop offset="100%" stop-color="#E2E8F0"/>
+                        <stop offset="65%" stop-color="#F1F5F9"/>
+                        <stop offset="100%" stop-color="#CBD5E1"/>
                       </linearGradient>
-                      <linearGradient id="arrowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="#FF8533"/>
-                        <stop offset="100%" stop-color="#E05A00"/>
+                      <linearGradient id="mascotArmGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#FFFFFF"/>
+                        <stop offset="100%" stop-color="#CBD5E1"/>
                       </linearGradient>
-                      <filter id="cloudDrop" x="-20%" y="-15%" width="140%" height="140%">
-                        <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#0B192C" flood-opacity="0.22"/>
+                      <filter id="mascotShadow" x="-20%" y="-15%" width="140%" height="140%">
+                        <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#0B192C" flood-opacity="0.2"/>
                       </filter>
                     </defs>
-                    <circle cx="60" cy="60" r="52" fill="url(#cloudDisc)"/>
-                    <ellipse cx="60" cy="100" rx="34" ry="5" fill="rgba(11,25,44,0.14)"/>
-                    <g filter="url(#cloudDrop)">
-                      <path d="M36 74H84C92.8366 74 100 66.8366 100 58C100 49.8473 93.8965 43.1194 86.0085 42.1269C83.2371 30.5792 72.8529 22 60.5 22C46.4167 22 35 33.4167 35 47.5C35 48.0378 35.0166 48.5718 35.0493 49.1014C27.7165 50.8072 22 57.3728 22 65.2C22 70.0601 25.9399 74 30.8 74H36Z" fill="url(#cloudBody)"/>
-                      <rect x="55" y="48" width="10" height="32" rx="5" fill="url(#arrowGrad)"/>
-                      <path d="M46 58L60 44L74 58" stroke="url(#arrowGrad)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+                    <!-- Soft Backdrop Aura & Ground Shadow -->
+                    <circle cx="90" cy="72" r="62" fill="url(#mascotAura)"/>
+                    <ellipse id="mascot-ground-shadow" cx="90" cy="134" rx="44" ry="6" fill="rgba(11,25,44,0.16)"/>
+
+                    <g id="mascot-character" filter="url(#mascotShadow)">
+                      <!-- Left & Right Reactive Arms -->
+                      <path id="mascot-arm-left" d="M38 86 C22 84, 18 70, 26 62" stroke="url(#mascotArmGrad)" stroke-width="11" stroke-linecap="round"/>
+                      <path id="mascot-arm-right" d="M142 86 C158 84, 162 70, 154 62" stroke="url(#mascotArmGrad)" stroke-width="11" stroke-linecap="round"/>
+
+                      <!-- Shaded 3D Cartoon Cloud Body -->
+                      <path id="mascot-body" d="M48 108 H134 C147.255 108 158 97.2548 158 84 C158 71.7709 148.845 61.6791 137.013 60.1903 C132.856 42.8688 117.279 30 98.75 30 C77.6251 30 60.5 47.1251 60.5 68.25 C60.5 69.0567 60.5249 69.8577 60.574 70.6522 C49.5747 73.2108 41 83.0592 41 94.8 C41 102.09 44.1 108 48 108 Z" fill="url(#mascotBodyGrad)"/>
+
+                      <!-- Pharmacy Cross Badge on Forehead -->
+                      <circle cx="95" cy="45" r="9" fill="#FF6B00"/>
+                      <path d="M95 40.5V49.5M90.5 45H99.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+
+                      <!-- Face Group -->
+                      <g id="mascot-face">
+                        <!-- Eyebrows -->
+                        <path id="brow-left" d="M68 62 Q75 58 82 62" stroke="#0B192C" stroke-width="2.6" stroke-linecap="round"/>
+                        <path id="brow-right" d="M104 62 Q111 58 118 62" stroke="#0B192C" stroke-width="2.6" stroke-linecap="round"/>
+
+                        <!-- Eyes & Glasses -->
+                        <circle cx="75" cy="74" r="9.5" fill="#FFFFFF" stroke="#0B192C" stroke-width="2.2"/>
+                        <circle cx="111" cy="74" r="9.5" fill="#FFFFFF" stroke="#0B192C" stroke-width="2.2"/>
+                        <line x1="84.5" y1="74" x2="101.5" y2="74" stroke="#0B192C" stroke-width="2.2"/>
+
+                        <!-- Cursor-Tracking Pupils -->
+                        <g id="mascot-pupils">
+                          <circle class="pupil" cx="75" cy="74" r="4.2" fill="#0B192C"/>
+                          <circle cx="76.5" cy="72.5" r="1.4" fill="#FFFFFF"/>
+                          <circle class="pupil" cx="111" cy="74" r="4.2" fill="#0B192C"/>
+                          <circle cx="112.5" cy="72.5" r="1.4" fill="#FFFFFF"/>
+                        </g>
+
+                        <!-- Rosy Cheeks -->
+                        <ellipse class="mascot-cheek" cx="61" cy="85" rx="5.5" ry="3.2" fill="#FF8533" opacity="0.45"/>
+                        <ellipse class="mascot-cheek" cx="125" cy="85" rx="5.5" ry="3.2" fill="#FF8533" opacity="0.45"/>
+
+                        <!-- Expressive Mouth -->
+                        <path id="mascot-mouth" d="M84 88 Q93 96 102 88" stroke="#0B192C" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+                      </g>
+
+                      <!-- Success Check Badge (Hidden unless upload complete) -->
+                      <g id="mascot-success-badge" opacity="0">
+                        <circle cx="144" cy="44" r="13" fill="#10B981"/>
+                        <path d="M138 44L142 48L150 39" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                      </g>
                     </g>
                   </svg>
+                  <span id="mascot-speech" class="mascot-speech mono" data-i18n="mascotIdle">مستعد لاستقبال ملفاتك الآن!</span>
                 </div>
               </div>
 
-              <h2 class="drop-title" dir="auto" data-i18n="dropTitle">اسحب وأفلت الملفات هنا، أو اضغط للاختيار</h2>
+              <h2 class="drop-title" dir="auto" data-i18n="dropTitle">أرفق ملفاتك أو صوّرها مباشرة</h2>
               <p class="drop-subtitle" dir="auto" data-i18n="dropSubtitle">ندعم صور التأمين والبطاقات (JPG, PNG) والمستندات (PDF)</p>
 
               <!-- Fast Action Buttons for Mobile/Desktop -->
@@ -304,6 +348,24 @@
                   </svg>
                   <span data-i18n="btnTriggerCamera">تصوير مباشر بالكاميرا</span>
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nano Banana 3D Visual Showcase Strip -->
+          <div class="nano-showcase-strip" aria-hidden="true">
+            <div class="nano-visual-card">
+              <img src="/assets/hero-cloud-vault.jpg" alt="Cloud Vault Security" class="nano-visual-img" loading="lazy" />
+              <div class="nano-visual-caption">
+                <strong data-i18n="nanoVaultTitle">رفع سحابي مشفر وآمن</strong>
+                <span data-i18n="nanoVaultDesc">وصول فوري لملفات التأمين والروشتات عبر 4 مسارات متوازية</span>
+              </div>
+            </div>
+            <div class="nano-visual-card">
+              <img src="/assets/mascot-sticker.jpg" alt="Pharmacy Cloud Mascot" class="nano-visual-img" loading="lazy" />
+              <div class="nano-visual-caption">
+                <strong data-i18n="nanoMascotTitle">استقبال ذكي لكل فرع</strong>
+                <span data-i18n="nanoMascotDesc">صوّر وصفتك أو بطاقتك وتصل الصيدلي في لحظتها</span>
               </div>
             </div>
           </div>
@@ -345,7 +407,7 @@
                   </svg>
                 </div>
                 <h4 data-i18n="emptyClientTitle">لم تقم برفع أي ملفات حتى الآن</h4>
-                <p data-i18n="emptyClientDesc">قم بسحب ملفات التأمين أو الهوية أو الضغط على زر الاختيار أعلاه لرفعها فوراً.</p>
+                <p data-i18n="emptyClientDesc">اضغط على اختيار الملفات أو الكاميرا أعلاه لرفع مستندات التأمين والهوية فوراً.</p>
               </div>
             </div>
           </div>
@@ -549,7 +611,7 @@
         <span class="divider admin-only">•</span>
         <span class="admin-only" data-i18n="footerTtl">صلاحية المستندات: 3 أيام (72 ساعة)</span>
         <span class="divider admin-only">•</span>
-        <a href="#database-schema" id="btn-show-schema-link" class="footer-link admin-only" data-i18n="footerSqlLink">كود إعداد Supabase SQL ⚡</a>
+        <a href="#database-schema" id="btn-show-schema-link" class="footer-link admin-only" data-i18n="footerSqlLink">إعدادات التخزين السحابي ⚡</a>
       </div>
     </footer>
 
@@ -765,7 +827,7 @@
       </div>
       <div class="modal-body">
         <p class="settings-desc" data-i18n="pinModalDesc">
-          هذا القسم محمي برقم حماية. أدخل الرمز للمتابعة إلى إعدادات Supabase:
+          هذا القسم محمي برقم حماية. أدخل الرمز للمتابعة إلى إعدادات التخزين السحابي:
         </p>
         <form id="form-pin" onsubmit="return false;" style="margin-top: 16px;">
           <div class="form-group">
@@ -797,7 +859,7 @@
   <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-dialog settings-modal-dialog">
       <div class="modal-header">
-        <h3 class="modal-title" data-i18n="settingsModalTitle">إعدادات ربط Supabase والتخزين السحابي</h3>
+        <h3 class="modal-title" data-i18n="settingsModalTitle">إعدادات التخزين السحابي</h3>
         <button id="btn-close-settings" class="modal-close-btn" aria-label="إغلاق">&times;</button>
       </div>
       <div class="modal-body">
@@ -901,5 +963,6 @@ $$ LANGUAGE plpgsql;
 
   <!-- Main JavaScript Module -->
   <script type="module" src="./main.js"></script>
+  <script type="module" src="./mascot.js"></script>
 </body>
 </html>
