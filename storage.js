@@ -251,7 +251,7 @@ class CloudStorageManager {
       try {
         onProgress(20);
         const fileExt = file.name.split('.').pop();
-        const safeName = `${Date.now()}_${Math.random().toString(36).substring(2, 6)}.${fileExt}`;
+        const safeName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
         const storagePath = `${branch}/${deviceId}/${safeName}`;
 
         // 1. Upload to Supabase Storage

@@ -825,7 +825,37 @@ function renderClientFileCard(file) {
   return card;
 }
 
-// Handle Multiple Files Upload
+// Fast client-side image compression for large camera photos (> 450KB) to speed up uploads
+async function optimizeImageForFastUpload(file) {
+  if (!file || !file.type || !file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.size <= 450 * 1024) {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 1920;
+    let { width, height } = bitmap;
+    if (width > maxDim || height > maxDim) {
+      const ratio = Math.min(maxDim / width, maxDim / height);
+      width = Math.round(width * ratio);
+      height = Math.round(height * ratio);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+  } catch {
+    return file;
+  }
+}
+
+// Handle Multiple Files Upload (4-Lane Parallel Worker Pool)
 async function handleFilesUpload(filesList) {
   if (!filesList || filesList.length === 0) return;
 
@@ -838,24 +868,51 @@ async function handleFilesUpload(filesList) {
   DOM.progressBarFill.style.width = '0%';
   DOM.uploadProgressContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
+  const CONCURRENCY = Math.min(4, files.length);
+  const progressMap = new Array(files.length).fill(0);
+  let nextIndex = 0;
   let uploadedCount = 0;
 
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    DOM.progressFilename.textContent = `${t('uploading')} (${i + 1}/${files.length}): ${file.name}`;
-    
-    try {
-      await storageManager.uploadFile(file, clientName, (percent) => {
-        const overallPercent = Math.round(((i + percent / 100) / files.length) * 100);
-        DOM.progressPercent.textContent = `${overallPercent}%`;
-        DOM.progressBarFill.style.width = `${overallPercent}%`;
-      }, clientBranch);
-      uploadedCount++;
-    } catch (err) {
-      console.error('فشل رفع الملف:', err);
-      showToast(`${file.name}: ${err.message}`, 'error');
+  const updateOverallProgress = (activeName) => {
+    const totalPct = progressMap.reduce((sum, p) => sum + p, 0) / files.length;
+    const rounded = Math.min(100, Math.round(totalPct));
+    DOM.progressPercent.textContent = `${rounded}%`;
+    DOM.progressBarFill.style.width = `${rounded}%`;
+    if (activeName) {
+      DOM.progressFilename.textContent = currentLang === 'ar'
+        ? `جاري الرفع السريع (${uploadedCount}/${files.length}): ${activeName}`
+        : `Fast parallel upload (${uploadedCount}/${files.length}): ${activeName}`;
     }
-  }
+  };
+
+  updateOverallProgress(files[0].name);
+
+  const worker = async () => {
+    while (nextIndex < files.length) {
+      const idx = nextIndex++;
+      const rawFile = files[idx];
+      try {
+        const preparedFile = await optimizeImageForFastUpload(rawFile);
+        progressMap[idx] = 10;
+        updateOverallProgress(rawFile.name);
+
+        await storageManager.uploadFile(preparedFile, clientName, (percent) => {
+          progressMap[idx] = Math.max(progressMap[idx], percent);
+          updateOverallProgress(rawFile.name);
+        }, clientBranch);
+
+        progressMap[idx] = 100;
+        uploadedCount++;
+        updateOverallProgress(rawFile.name);
+      } catch (err) {
+        progressMap[idx] = 100;
+        console.error('فشل رفع الملف:', err);
+        showToast(`${rawFile.name}: ${err.message}`, 'error');
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
 
   // Complete Animation
   DOM.uploadProgressContainer.classList.add('is-complete');
