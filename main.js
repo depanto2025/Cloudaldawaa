@@ -1986,19 +1986,18 @@ function renderAdminFilesTable() {
                       ? `<div class="tile-pdf-demo"><iframe src="${f.url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH" class="tile-pdf-frame" title="${f.fileName}" tabindex="-1"></iframe><span class="tile-pdf-badge">PDF</span></div>`
                       : `<span class="tile-doc-icon">📄</span>`;
                   return `
-                    <div class="session-thumb-tile ${idx === activeIdx ? 'is-active' : ''}" data-file-index="${idx}" title="${f.fileName}">
-                      <button type="button" class="pill-download-btn tile-dl-corner" data-file-index="${idx}" title="${t('btnDownloadSingle')}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="13" height="13">
+                    <div class="session-thumb-tile ${idx === activeIdx ? 'is-active' : ''}" data-file-index="${idx}" title="${f.fileName} (${formatFileSize(f.fileSize)})">
+                      <div class="tile-thumb-box">
+                        ${thumbMarkup}
+                      </div>
+                      <span class="tile-name" dir="auto">${f.fileName}</span>
+                      <button type="button" class="pill-download-btn tile-dl-bottom" data-file-index="${idx}" title="${t('btnDownloadSingle')}" aria-label="${t('btnDownloadSingle')}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="15" height="15">
                           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                           <polyline points="7 10 12 15 17 10"></polyline>
                           <line x1="12" y1="15" x2="12" y2="3"></line>
                         </svg>
                       </button>
-                      <div class="tile-thumb-box">
-                        ${thumbMarkup}
-                      </div>
-                      <span class="tile-name" dir="auto">${f.fileName}</span>
-                      <span class="tile-size-badge">${formatFileSize(f.fileSize)}</span>
                     </div>
                   `;
                 }).join('')}

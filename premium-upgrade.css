@@ -175,13 +175,45 @@ html[data-theme="light"] .glass-card.upload-zone-card {
 .upload-zone-card { animation-delay: 0.08s; }
 .client-files-section { animation-delay: 0.16s; }
 
-/* 7. Admin Split Layout (ALWAYS: 1/3 Left Controls + Draggable Resizer + 2/3 Right Preview in both AR & EN) */
+/* 7. Admin Compact Scale (Matches crisp ~80% zoomed-out density at 100% zoom) */
+body.mode-admin .main-header {
+  padding: 8px 20px;
+}
+
+body.mode-admin .container-wide {
+  max-width: 1140px;
+}
+
+body.mode-admin .stats-grid {
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+body.mode-admin .stat-card {
+  padding: 12px 14px;
+}
+
+body.mode-admin .stat-value {
+  font-size: 1.25rem;
+}
+
+body.mode-admin .retention-settings-card,
+body.mode-admin .table-controls-card {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+
+body.mode-admin .files-table-card {
+  padding: 14px 16px;
+}
+
+/* Admin Split Layout (ALWAYS: 1/3 Left Controls + Draggable Resizer + 2/3 Right Preview in both AR & EN) */
 .session-carousel-card.layout-split .session-split-body {
   display: grid;
   direction: ltr;
-  grid-template-columns: minmax(250px, 1fr) 12px minmax(280px, var(--admin-split-pct, 66.66%));
+  grid-template-columns: minmax(220px, 1fr) 10px minmax(260px, var(--admin-split-pct, 66.66%));
   align-items: stretch;
-  min-height: 460px;
+  min-height: 370px;
 }
 
 .session-carousel-card.layout-split .session-side-panel {
@@ -199,6 +231,40 @@ html[dir="ltr"] .session-carousel-card.layout-split .session-side-panel {
 
 .session-carousel-card.layout-split .session-preview-stage {
   order: 3;
+  height: 370px !important;
+  min-height: 370px !important;
+  max-height: 370px !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.session-carousel-card.layout-split .session-preview-viewport {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10px;
+}
+
+.session-carousel-card.layout-split .session-preview-img {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.session-carousel-card.layout-split .session-preview-frame {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  min-height: 335px;
 }
 
 .session-carousel-card.layout-vertical .session-split-body {
@@ -210,19 +276,10 @@ html[dir="ltr"] .session-carousel-card.layout-split .session-side-panel {
   display: none;
 }
 
-.session-carousel-card.layout-split .session-preview-stage {
-  height: 100%;
-  min-height: 460px;
-  display: flex;
-  flex-direction: column;
-}
-
-.session-carousel-card.layout-split .session-preview-viewport {
-  flex: 1;
-  min-height: 400px;
-}
-
 .session-carousel-card.layout-split .session-side-panel {
+  height: 370px;
+  max-height: 370px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -239,15 +296,20 @@ html[data-theme="light"] .session-carousel-card.layout-split .session-side-panel
 .session-carousel-card.layout-split .session-navy-bar {
   flex-direction: column;
   align-items: stretch;
-  gap: 14px;
-  padding: 18px;
+  gap: 8px;
+  padding: 10px 12px;
 }
 
 .session-carousel-card.layout-split .navy-bar-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 6px;
   width: 100%;
+}
+
+.session-carousel-card.layout-split .btn-navy-action {
+  padding: 6px 10px;
+  font-size: 0.78rem;
 }
 
 .session-carousel-card.layout-split .navy-bar-actions .btn-navy-danger {
@@ -260,12 +322,48 @@ html[data-theme="light"] .session-carousel-card.layout-split .session-side-panel
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  padding: 8px 12px;
 }
 
 .session-carousel-card.layout-split .bottom-files-list {
   flex-wrap: wrap;
-  max-height: 280px;
+  gap: 8px;
+  max-height: 195px;
   overflow-y: auto;
+}
+
+.session-carousel-card.layout-split .session-thumb-tile {
+  width: 78px;
+  padding: 6px;
+}
+
+.session-carousel-card.layout-split .tile-thumb-box {
+  height: 52px;
+}
+
+.tile-dl-bottom {
+  width: 100%;
+  height: 26px;
+  border-radius: 999px;
+  border: none;
+  background: #0F2942;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-top: 2px;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.tile-dl-bottom:hover {
+  background: #FF6B00;
+  transform: translateY(-1px);
+}
+
+.session-carousel-card.layout-split .bottom-strip-footer {
+  font-size: 0.72rem;
+  padding-top: 6px;
 }
 
 /* Draggable Resizer Handle */
