@@ -588,6 +588,31 @@ async function initApp() {
   applyLanguage(currentLang);
   applyTheme(currentTheme);
 
+  // Admin Layout Toggle (Split 2/3 vs Vertical)
+  const layoutToggleBtn = document.getElementById('btn-toggle-admin-layout');
+  const layoutToggleLabel = document.getElementById('layout-toggle-label');
+  const syncLayoutBtnLabel = (modeVal) => {
+    if (!layoutToggleLabel) return;
+    if (modeVal === 'vertical') {
+      layoutToggleLabel.textContent = currentLang === 'ar' ? 'عرض رأسي ممتد' : 'Vertical View';
+    } else {
+      layoutToggleLabel.textContent = currentLang === 'ar' ? 'عرض أفقي (2/3)' : 'Split View (2/3)';
+    }
+  };
+  syncLayoutBtnLabel(localStorage.getItem('cloud_doc_admin_layout') || 'split');
+  if (layoutToggleBtn) {
+    layoutToggleBtn.addEventListener('click', () => {
+      const curr = localStorage.getItem('cloud_doc_admin_layout') || 'split';
+      const next = curr === 'split' ? 'vertical' : 'split';
+      localStorage.setItem('cloud_doc_admin_layout', next);
+      syncLayoutBtnLabel(next);
+      document.querySelectorAll('.session-carousel-card').forEach((card) => {
+        card.classList.toggle('layout-split', next === 'split');
+        card.classList.toggle('layout-vertical', next === 'vertical');
+      });
+    });
+  }
+
   // Update Branch Display Badges
   updateBranchBadges();
 
@@ -1878,11 +1903,14 @@ function renderAdminFilesTable() {
       const hasMultiple = session.files.length > 1;
       const totalFilesWord = currentLang === 'ar' ? 'ملفات' : 'files';
       const totalSizeLabel = currentLang === 'ar' ? 'إجمالي الحجم' : 'Total size';
+      const layoutMode = localStorage.getItem('cloud_doc_admin_layout') || 'split';
+      const splitPct = localStorage.getItem('cloud_doc_admin_split') || '66.66%';
 
       previewTr.innerHTML = `
         <td colspan="7">
-          <div class="session-carousel-card mrs-style-card ${isToday ? 'is-today-file-box' : ''}" tabindex="0">
-            <!-- Top Clean White Preview Stage -->
+          <div class="session-carousel-card mrs-style-card ${layoutMode === 'vertical' ? 'layout-vertical' : 'layout-split'} ${isToday ? 'is-today-file-box' : ''}" style="--admin-split-pct: ${splitPct};" tabindex="0">
+            <div class="session-split-body">
+            <!-- Top / Right Clean Preview Stage (2/3 default in split mode) -->
             <div class="session-preview-stage">
               <div class="session-preview-topbar">
                 <span class="carousel-counter-pill">
@@ -1906,7 +1934,14 @@ function renderAdminFilesTable() {
               <div class="session-preview-viewport"></div>
             </div>
 
-            <!-- Clean Navy Active File Bar (No clutter) -->
+            <!-- Draggable Column Resizer -->
+            <div class="split-resizer" role="separator" aria-orientation="vertical" title="${currentLang === 'ar' ? 'اسحب يميناً أو يساراً لتغيير المساحة' : 'Drag to resize'}">
+              <span class="resizer-grip"></span>
+            </div>
+
+            <!-- Left 1/3 Controls & Thumbnails Panel -->
+            <div class="session-side-panel">
+            <!-- Clean Navy Active File Bar (Preview button removed) -->
             <div class="session-navy-bar">
               <div class="navy-bar-info">
                 <span class="active-file-name" dir="auto"></span>
@@ -1914,13 +1949,6 @@ function renderAdminFilesTable() {
               </div>
 
               <div class="navy-bar-actions">
-                <button type="button" class="btn btn-navy-action btn-action-preview" title="${t('btnPreview')}">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
-                  </svg>
-                  <span>${t('btnPreview')}</span>
-                </button>
                 <button type="button" class="btn btn-navy-action btn-action-print" title="${t('btnPrintFile')}">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                     <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -1946,11 +1974,17 @@ function renderAdminFilesTable() {
               </div>
             </div>
 
-            <!-- Compact Thumbnail Strip at Bottom -->
+            <!-- Compact Thumbnail Strip (Live PDF Demo for PDFs) -->
             <div class="session-files-bottom-strip">
               <div class="bottom-files-list">
                 ${session.files.map((f, idx) => {
                   const fImg = isImageFile(f);
+                  const fPdf = isPdfFile(f);
+                  const thumbMarkup = fImg
+                    ? `<img src="${f.url}" alt="${f.fileName}" />`
+                    : fPdf
+                      ? `<div class="tile-pdf-demo"><iframe src="${f.url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH" class="tile-pdf-frame" title="${f.fileName}" tabindex="-1"></iframe><span class="tile-pdf-badge">PDF</span></div>`
+                      : `<span class="tile-doc-icon">📄</span>`;
                   return `
                     <div class="session-thumb-tile ${idx === activeIdx ? 'is-active' : ''}" data-file-index="${idx}" title="${f.fileName}">
                       <button type="button" class="pill-download-btn tile-dl-corner" data-file-index="${idx}" title="${t('btnDownloadSingle')}">
@@ -1961,7 +1995,7 @@ function renderAdminFilesTable() {
                         </svg>
                       </button>
                       <div class="tile-thumb-box">
-                        ${fImg ? `<img src="${f.url}" alt="${f.fileName}" />` : `<span class="tile-doc-icon">📄</span>`}
+                        ${thumbMarkup}
                       </div>
                       <span class="tile-name" dir="auto">${f.fileName}</span>
                       <span class="tile-size-badge">${formatFileSize(f.fileSize)}</span>
@@ -1974,6 +2008,8 @@ function renderAdminFilesTable() {
                 ${hasMultiple ? `<span class="kb-hint">${currentLang === 'ar' ? '⌨️ استخدم الأسهم يمين/شمال للتنقل' : '⌨️ Use ← → arrow keys to switch'}</span>` : ''}
               </div>
             </div>
+            </div><!-- /.session-side-panel -->
+            </div><!-- /.session-split-body -->
           </div>
         </td>
       `;
@@ -2017,17 +2053,18 @@ function renderAdminFilesTable() {
         nextBtn.addEventListener('click', () => stepSlide(1));
       }
 
-      // Set latest/first or hovered/focused session as active for keyboard Left/Right arrows
-      if (isLatestClient || !activeKeyboardSessionHandler) {
+      // Set latest/first multi-file session as active automatically for keyboard Left/Right arrows
+      if (hasMultiple && (isLatestClient || !activeKeyboardSessionHandler)) {
         activeKeyboardSessionHandler = stepSlide;
       }
-      carouselCard.addEventListener('mouseenter', () => {
-        activeKeyboardSessionHandler = stepSlide;
-      });
-      carouselCard.addEventListener('focusin', () => {
-        activeKeyboardSessionHandler = stepSlide;
-      });
+      const activateKeys = () => {
+        if (hasMultiple) activeKeyboardSessionHandler = stepSlide;
+      };
+      carouselCard.addEventListener('mouseenter', activateKeys);
+      carouselCard.addEventListener('pointerdown', activateKeys);
+      carouselCard.addEventListener('focusin', activateKeys);
       carouselCard.addEventListener('keydown', (e) => {
+        if (!hasMultiple) return;
         if (e.key === 'ArrowLeft') {
           e.preventDefault();
           e.stopPropagation();
@@ -2057,10 +2094,37 @@ function renderAdminFilesTable() {
         });
       });
 
-      // Active File Action Buttons
-      previewTr.querySelector('.btn-action-preview').addEventListener('click', () => {
-        openPreviewModal(session.files[activeIdx]);
-      });
+      // Draggable Column Resizer (Split Mode)
+      const resizer = previewTr.querySelector('.split-resizer');
+      if (resizer) {
+        let isDragging = false;
+        const onMove = (clientX) => {
+          if (!isDragging) return;
+          const rect = carouselCard.getBoundingClientRect();
+          const rawPx = rect.right - clientX;
+          const pct = Math.min(82, Math.max(38, (rawPx / rect.width) * 100));
+          const pctStr = `${pct.toFixed(2)}%`;
+          document.querySelectorAll('.session-carousel-card').forEach((c) => c.style.setProperty('--admin-split-pct', pctStr));
+          localStorage.setItem('cloud_doc_admin_split', pctStr);
+        };
+        resizer.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          resizer.classList.add('is-dragging');
+          carouselCard.classList.add('is-resizing');
+          resizer.setPointerCapture(e.pointerId);
+        });
+        resizer.addEventListener('pointermove', (e) => onMove(e.clientX));
+        const stopDrag = () => {
+          if (!isDragging) return;
+          isDragging = false;
+          resizer.classList.remove('is-dragging');
+          carouselCard.classList.remove('is-resizing');
+        };
+        resizer.addEventListener('pointerup', stopDrag);
+        resizer.addEventListener('pointercancel', stopDrag);
+      }
+
+      // Active File Action Buttons (Preview button removed)
       previewTr.querySelector('.btn-action-print').addEventListener('click', () => {
         printSingleFile(session.files[activeIdx]);
       });
