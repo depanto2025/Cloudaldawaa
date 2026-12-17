@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import confetti from 'canvas-confetti';
 import JSZip from 'jszip';
-import { storageManager, normalizeBranchCode, getOrCreateDeviceId, THREE_DAYS_MS, getRetentionSettings, saveRetentionSettings, getClientBranch, getAdminBranch, setAdminBranch } from './storage.js';
+import { storageManager, normalizeBranchCode, getOrCreateDeviceId, THREE_DAYS_MS, getRetentionSettings, saveRetentionSettings, getClientBranch, getAdminBranch, setAdminBranch, setClientBranch } from './storage.js';
 
 // Multilingual Dictionary (Arabic & English)
 const TRANSLATIONS = {
@@ -2649,16 +2649,77 @@ function attachEventListeners() {
     });
   }
 
-  // Pharmacy Branch Switcher Modal
+  // Pharmacy Branch Switcher Modal (Admin only)
   if (DOM.btnSwitchBranch) {
     DOM.btnSwitchBranch.addEventListener('click', openBranchModal);
   }
+
+  // Client-only Inline Branch Editor (never shows admin modal or admin link)
   const btnClientChangeBranch = document.getElementById('btn-client-change-branch');
+  const clientBranchInput = document.getElementById('client-branch-inline-input');
+
+  const commitClientInlineBranch = async (closeAfter = false) => {
+    if (!clientBranchInput) return;
+    const raw = clientBranchInput.value.trim();
+    const clean = raw ? setClientBranch(raw) : getClientBranch();
+    if (raw) {
+      syncUrlBranchParam(clean);
+    }
+    if (DOM.clientBranchBadge) {
+      DOM.clientBranchBadge.textContent = clean;
+    }
+    if (closeAfter) {
+      clientBranchInput.classList.add('hidden');
+      if (DOM.clientBranchBadge) DOM.clientBranchBadge.classList.remove('hidden');
+    }
+    await refreshClientFiles();
+  };
+
+  const openClientInlineBranchEdit = () => {
+    if (!clientBranchInput || !DOM.clientBranchBadge) return;
+    clientBranchInput.value = getClientBranch();
+    DOM.clientBranchBadge.classList.add('hidden');
+    clientBranchInput.classList.remove('hidden');
+    clientBranchInput.focus();
+    clientBranchInput.select();
+  };
+
   if (btnClientChangeBranch) {
-    btnClientChangeBranch.addEventListener('click', openBranchModal);
+    btnClientChangeBranch.addEventListener('click', () => {
+      if (clientBranchInput && !clientBranchInput.classList.contains('hidden')) {
+        commitClientInlineBranch(true);
+      } else {
+        openClientInlineBranchEdit();
+      }
+    });
   }
   if (DOM.clientBranchBadge) {
-    DOM.clientBranchBadge.addEventListener('click', openBranchModal);
+    DOM.clientBranchBadge.addEventListener('click', openClientInlineBranchEdit);
+  }
+  if (clientBranchInput) {
+    let clientInlineTimer = null;
+    clientBranchInput.addEventListener('input', () => {
+      clearTimeout(clientInlineTimer);
+      clientInlineTimer = setTimeout(() => {
+        commitClientInlineBranch(false);
+      }, 250);
+    });
+    clientBranchInput.addEventListener('blur', () => {
+      clearTimeout(clientInlineTimer);
+      commitClientInlineBranch(true);
+    });
+    clientBranchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(clientInlineTimer);
+        commitClientInlineBranch(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        clearTimeout(clientInlineTimer);
+        clientBranchInput.classList.add('hidden');
+        if (DOM.clientBranchBadge) DOM.clientBranchBadge.classList.remove('hidden');
+      }
+    });
   }
   if (DOM.btnCloseBranch) {
     DOM.btnCloseBranch.addEventListener('click', closeBranchModal);

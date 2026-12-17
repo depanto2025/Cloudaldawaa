@@ -252,6 +252,14 @@ class CloudStorageManager {
     return clean;
   }
 
+  setClientBranch(branchId) {
+    const clean = this.normalizeBranchCode(branchId);
+    if (clean !== 'all') {
+      localStorage.setItem(STORAGE_KEYS.CLIENT_BRANCH, clean);
+    }
+    return clean;
+  }
+
   // Upload file (Supabase or LocalStorage Mock)
   async uploadFile(file, clientName = '', onProgress = () => {}, branchId = null) {
     const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '741');
@@ -622,3 +630,4 @@ export const normalizeBranchCode = (raw) => storageManager.normalizeBranchCode(r
 export const getClientBranch = () => storageManager.getClientBranch();
 export const getAdminBranch = () => storageManager.getAdminBranch();
 export const setAdminBranch = (branchId) => storageManager.setAdminBranch(branchId);
+export const setClientBranch = (branchId) => storageManager.setClientBranch(branchId);
