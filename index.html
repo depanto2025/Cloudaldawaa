@@ -668,15 +668,59 @@
           </div>
         </div>
 
+        <!-- Chrome / Thermal Label Print Options for QR Sticker -->
+        <div id="qrCalibrationBox" style="margin-top: 14px; margin-bottom: 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; text-align: right;" dir="rtl">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+            <span style="font-size: 12px; font-weight: 800; color: #334155;">🏷️ إعدادات طباعة استيكر الـ QR:</span>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #0284c7; cursor: pointer; background: #e0f2fe; padding: 4px 10px; border-radius: 8px; border: 1px solid #bae6fd;">
+              <input type="checkbox" id="qrChromeModeCb" style="accent-color: #0284c7; width: 14px; height: 14px; cursor: pointer;" />
+              <span>🌐 طباعة من جوجل كروم (USER 4×6)</span>
+            </label>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px;">
+            <div>
+              <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 3px;">الموضع (4×6)</label>
+              <select id="qrChromePosSelect" style="width: 100%; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 700; background: #fff; color: #0f172a;">
+                <option value="bottom" selected>أسفل الصفحة (Bottom)</option>
+                <option value="center">وسط الصفحة (Center)</option>
+                <option value="top">أعلى الصفحة (Top)</option>
+              </select>
+            </div>
+            <div>
+              <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 3px;">المقاس</label>
+              <select id="qrSizeSelect" style="width: 100%; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 700; background: #fff; color: #0f172a;">
+                <option value="3x2" selected>3×2 in (بالعرض)</option>
+                <option value="2x1.5">2×1.5 in</option>
+                <option value="2x1">2×1 in</option>
+              </select>
+            </div>
+            <div>
+              <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 3px;">التدوير</label>
+              <select id="qrRotateSelect" style="width: 100%; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 700; background: #fff; color: #0f172a;">
+                <option value="0" selected>عادي (0°)</option>
+                <option value="180">قلب 180°</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         <!-- Controls below printable card -->
         <div class="qr-modal-actions">
-          <button id="btn-print-qr" class="btn btn-orange">
+          <button id="btn-print-qr-sticker" class="btn btn-orange">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="6 9 6 2 18 2 18 9"/>
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
               <rect width="12" height="8" x="6" y="14"/>
             </svg>
-            <span data-i18n="btnPrintStand">طباعة ستاند الاستقبال</span>
+            <span data-i18n="btnPrintQrSticker">طباعة استيكر QR</span>
+          </button>
+          <button id="btn-print-qr" class="btn btn-outline">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 6 2 18 2 18 9"/>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect width="12" height="8" x="6" y="14"/>
+            </svg>
+            <span data-i18n="btnPrintStand">طباعة ستاند A4</span>
           </button>
           <button id="btn-download-qr" class="btn btn-primary">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

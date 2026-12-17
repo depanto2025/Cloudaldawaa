@@ -197,17 +197,29 @@ class CloudStorageManager {
   }
 
   // Branch / Pharmacy Multi-Tenancy helpers
+  normalizeBranchCode(raw) {
+    const str = (raw ?? '').toString().trim();
+    if (!str) return '66';
+    if (str.toLowerCase() === 'all') return 'all';
+    const digits = str.replace(/^[^0-9]+/, '').replace(/^0+(?=\d)/, '');
+    if (digits && /^\d+$/.test(digits)) {
+      return digits;
+    }
+    return str;
+  }
+
   getClientBranch() {
     try {
       if (typeof window !== 'undefined') {
         const urlParams = new URLSearchParams(window.location.search);
         const branchParam = urlParams.get('branch') || urlParams.get('b') || urlParams.get('pharmacy');
         if (branchParam) {
-          const clean = branchParam.trim();
+          const clean = this.normalizeBranchCode(branchParam);
           localStorage.setItem(STORAGE_KEYS.CLIENT_BRANCH, clean);
           return clean;
         }
-        return localStorage.getItem(STORAGE_KEYS.CLIENT_BRANCH) || '66';
+        const stored = localStorage.getItem(STORAGE_KEYS.CLIENT_BRANCH);
+        return stored ? this.normalizeBranchCode(stored) : '66';
       }
     } catch (e) {}
     return '66';
@@ -219,26 +231,30 @@ class CloudStorageManager {
         const urlParams = new URLSearchParams(window.location.search);
         const branchParam = urlParams.get('branch') || urlParams.get('b') || urlParams.get('pharmacy');
         if (branchParam) {
-          const clean = branchParam.trim();
+          const clean = this.normalizeBranchCode(branchParam);
           localStorage.setItem(STORAGE_KEYS.ADMIN_BRANCH, clean);
           return clean;
         }
-        return localStorage.getItem(STORAGE_KEYS.ADMIN_BRANCH) || '66';
+        const stored = localStorage.getItem(STORAGE_KEYS.ADMIN_BRANCH);
+        return stored ? this.normalizeBranchCode(stored) : '66';
       }
     } catch (e) {}
     return '66';
   }
 
   setAdminBranch(branchId) {
-    const clean = (branchId || '66').toString().trim();
+    const clean = this.normalizeBranchCode(branchId);
     localStorage.setItem(STORAGE_KEYS.ADMIN_BRANCH, clean);
+    if (clean !== 'all') {
+      localStorage.setItem(STORAGE_KEYS.CLIENT_BRANCH, clean);
+    }
     this.broadcastChange({ type: 'BRANCH_CHANGED', branchId: clean });
     return clean;
   }
 
   // Upload file (Supabase or LocalStorage Mock)
   async uploadFile(file, clientName = '', onProgress = () => {}, branchId = null) {
-    const branch = branchId || this.getClientBranch() || '66';
+    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '66');
     const deviceId = getOrCreateDeviceId();
     const sessionId = this.getSessionId();
     const now = Date.now();
@@ -344,7 +360,7 @@ class CloudStorageManager {
   // Upload to local storage with Blob URL
   async uploadLocalDemo(file, clientName, onProgress, branchId = null) {
     onProgress(30);
-    const branch = branchId || this.getClientBranch() || '66';
+    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '66');
     const deviceId = getOrCreateDeviceId();
     const sessionId = this.getSessionId();
     const now = Date.now();
@@ -392,7 +408,8 @@ class CloudStorageManager {
   // Retrieve files from Supabase or LocalStorage, filtering out expired files
   async getAllActiveFiles(targetBranch = null) {
     const now = Date.now();
-    const branch = targetBranch || (typeof window !== 'undefined' ? this.getAdminBranch() : null);
+    const rawBranch = targetBranch || (typeof window !== 'undefined' ? this.getAdminBranch() : null);
+    const branch = rawBranch ? this.normalizeBranchCode(rawBranch) : null;
 
     if (this.isSupabaseConfigured && this.supabaseClient) {
       try {
@@ -471,7 +488,7 @@ class CloudStorageManager {
 
   // Get files uploaded by current device in this session
   async getClientFiles(branchId = null) {
-    const branch = branchId || this.getClientBranch() || '66';
+    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '66');
     const all = await this.getAllActiveFiles(branch);
     const deviceId = getOrCreateDeviceId();
     const sessionId = this.getSessionId();
@@ -587,6 +604,7 @@ class CloudStorageManager {
 }
 
 export const storageManager = new CloudStorageManager();
+export const normalizeBranchCode = (raw) => storageManager.normalizeBranchCode(raw);
 export const getClientBranch = () => storageManager.getClientBranch();
 export const getAdminBranch = () => storageManager.getAdminBranch();
 export const setAdminBranch = (branchId) => storageManager.setAdminBranch(branchId);

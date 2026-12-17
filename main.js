@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import confetti from 'canvas-confetti';
 import JSZip from 'jszip';
-import { storageManager, getOrCreateDeviceId, THREE_DAYS_MS, getRetentionSettings, saveRetentionSettings, getClientBranch, getAdminBranch, setAdminBranch } from './storage.js';
+import { storageManager, normalizeBranchCode, getOrCreateDeviceId, THREE_DAYS_MS, getRetentionSettings, saveRetentionSettings, getClientBranch, getAdminBranch, setAdminBranch } from './storage.js';
 
 // Multilingual Dictionary (Arabic & English)
 const TRANSLATIONS = {
@@ -85,7 +85,8 @@ const TRANSLATIONS = {
     qrStep1: 'وجّه كاميرا هاتفك نحو الباركود وافتح الرابط',
     qrStep2: 'التقط صورة للوثيقة أو ارفع ملفات الـ PDF',
     qrStep3: 'تصلنا المستندات فوراً وتُحفظ بأمان وسرية في النظام',
-    btnPrintStand: 'طباعة ستاند الاستقبال',
+    btnPrintQrSticker: 'طباعة استيكر QR',
+    btnPrintStand: 'طباعة ستاند A4',
     btnDownloadQr: 'تحميل الـ QR كصورة',
     btnCopyUrl: 'نسخ رابط العميل',
     previewTitle: 'معاينة الملف',
@@ -209,7 +210,8 @@ const TRANSLATIONS = {
     qrStep1: 'Point your phone camera at the QR code and tap link',
     qrStep2: 'Snap a photo of your document or upload PDF',
     qrStep3: 'Documents are received instantly and securely stored in the system',
-    btnPrintStand: 'Print Reception Stand Card',
+    btnPrintQrSticker: 'Print QR Sticker',
+    btnPrintStand: 'Print A4 Stand',
     btnDownloadQr: 'Download QR Image',
     btnCopyUrl: 'Copy Client Link',
     previewTitle: 'File Preview',
@@ -703,7 +705,8 @@ function updateBranchBadges() {
 }
 
 function updateModalBranchUrls(branchCode = null) {
-  const code = (branchCode || (DOM.inputBranchCode ? DOM.inputBranchCode.value : '') || getAdminBranch() || '66').trim();
+  const raw = branchCode || (DOM.inputBranchCode ? DOM.inputBranchCode.value : '') || getAdminBranch() || '66';
+  const code = normalizeBranchCode(raw);
   const origin = window.location.origin;
   const path = window.location.pathname;
   const adminUrl = `${origin}${path}?mode=admin&branch=${encodeURIComponent(code)}`;
@@ -715,6 +718,42 @@ function updateModalBranchUrls(branchCode = null) {
   if (DOM.branchClientUrlPreview) {
     DOM.branchClientUrlPreview.textContent = clientUrl;
   }
+}
+
+function syncUrlBranchParam(cleanBranch) {
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('branch') || url.searchParams.has('b') || url.searchParams.has('pharmacy')) {
+      url.searchParams.delete('b');
+      url.searchParams.delete('pharmacy');
+      url.searchParams.set('branch', cleanBranch);
+      window.history.replaceState({}, '', url.toString());
+    }
+  } catch (e) {}
+}
+
+async function applyBranchSelection(branchParam = null, { closeModal = false, showNotice = false, syncInput = true } = {}) {
+  const raw = (branchParam !== null ? branchParam : (DOM.inputBranchCode ? DOM.inputBranchCode.value : '66')).toString().trim();
+  if (!raw) return null;
+  const code = normalizeBranchCode(raw);
+  const prevInput = DOM.inputBranchCode ? DOM.inputBranchCode.value : '';
+  setAdminBranch(code);
+  syncUrlBranchParam(code);
+  updateBranchBadges();
+  if (!syncInput && DOM.inputBranchCode && document.activeElement === DOM.inputBranchCode) {
+    DOM.inputBranchCode.value = prevInput;
+  }
+  updateModalBranchUrls(code);
+  if (closeModal) {
+    closeBranchModal();
+  }
+  await refreshClientFiles();
+  await refreshAdminDashboard();
+  await setupQrCode();
+  if (showNotice) {
+    showToast(`${t('branchSwitched')} (${code}) ✓`, 'success');
+  }
+  return code;
 }
 
 // Branch Switcher Modal handlers
@@ -737,14 +776,7 @@ function closeBranchModal() {
 }
 
 async function handleBranchSubmit(branchParam = null) {
-  const code = (branchParam || (DOM.inputBranchCode ? DOM.inputBranchCode.value : '66')).trim();
-  if (!code) return;
-  setAdminBranch(code);
-  updateBranchBadges();
-  closeBranchModal();
-  await refreshAdminDashboard();
-  await setupQrCode();
-  showToast(`${t('branchSwitched')} (${code}) ✓`, 'success');
+  await applyBranchSelection(branchParam, { closeModal: true, showNotice: true, syncInput: true });
 }
 
 // ==========================================================================
@@ -2247,6 +2279,196 @@ async function setupQrCode() {
   }
 }
 
+const QR_PRINT_PREFS_KEY = 'cloud_doc_qr_print_prefs';
+
+function getQrPrintPrefs() {
+  try {
+    const raw = localStorage.getItem(QR_PRINT_PREFS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      chromeMode: false,
+      chromePos: 'bottom',
+      size: '3x2',
+      rotate: 0,
+      ...parsed
+    };
+  } catch (e) {
+    return { chromeMode: false, chromePos: 'bottom', size: '3x2', rotate: 0 };
+  }
+}
+
+function updateQrPrintPref(key, value) {
+  const prefs = getQrPrintPrefs();
+  prefs[key] = value;
+  try {
+    localStorage.setItem(QR_PRINT_PREFS_KEY, JSON.stringify(prefs));
+  } catch (e) {}
+}
+
+function initQrPrintControls() {
+  const prefs = getQrPrintPrefs();
+  const chromeCb = document.getElementById('qrChromeModeCb');
+  const posSelect = document.getElementById('qrChromePosSelect');
+  const sizeSelect = document.getElementById('qrSizeSelect');
+  const rotateSelect = document.getElementById('qrRotateSelect');
+
+  if (chromeCb) {
+    chromeCb.checked = !!prefs.chromeMode;
+    chromeCb.addEventListener('change', (e) => updateQrPrintPref('chromeMode', !!e.target.checked));
+  }
+  if (posSelect) {
+    posSelect.value = prefs.chromePos || 'bottom';
+    posSelect.addEventListener('change', (e) => updateQrPrintPref('chromePos', e.target.value));
+  }
+  if (sizeSelect) {
+    sizeSelect.value = prefs.size || '3x2';
+    sizeSelect.addEventListener('change', (e) => updateQrPrintPref('size', e.target.value));
+  }
+  if (rotateSelect) {
+    rotateSelect.value = String(prefs.rotate || 0);
+    rotateSelect.addEventListener('change', (e) => updateQrPrintPref('rotate', parseInt(e.target.value, 10) || 0));
+  }
+}
+
+async function executePrintQrSticker() {
+  if (!qrDataUrl) {
+    await setupQrCode();
+  }
+  const prefs = getQrPrintPrefs();
+  const activeBranch = getAdminBranch();
+  const sizes = {
+    '3x2': { w: '3in', h: '2in', qrPx: 112, titlePx: '13px', branchPx: '17px', subPx: '9.5px', pad: '4px 8px' },
+    '2x1.5': { w: '2in', h: '1.5in', qrPx: 78, titlePx: '10.5px', branchPx: '13px', subPx: '8px', pad: '3px 6px' },
+    '2x1': { w: '2in', h: '1in', qrPx: 54, titlePx: '9px', branchPx: '11px', subPx: '7px', pad: '2px 5px' }
+  };
+  const dim = sizes[prefs.size] || sizes['3x2'];
+  const isChromeMode = !!prefs.chromeMode;
+  const pageRule = isChromeMode ? 'size: auto; margin: 0;' : `size: ${dim.w} ${dim.h}; margin: 0;`;
+  const bodyWidth = isChromeMode ? '100%' : dim.w;
+  const bodyHeight = isChromeMode ? '5.82in' : dim.h;
+  const posMap = { bottom: 'flex-end', center: 'center', top: 'flex-start' };
+  const bodyAlign = isChromeMode ? (posMap[prefs.chromePos] || 'flex-end') : 'center';
+  const rotateCss = Number(prefs.rotate) === 180 ? 'transform: rotate(180deg);' : '';
+
+  const stickerHtml = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>QR Sticker - Branch ${activeBranch}</title>
+  <style>
+    @page { ${pageRule} }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: ${bodyWidth};
+      height: ${bodyHeight};
+      overflow: hidden;
+      background: #fff;
+      font-family: Arial, Tahoma, sans-serif;
+      color: #000;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: ${bodyAlign};
+    }
+    .sticker {
+      width: ${dim.w};
+      height: ${dim.h};
+      padding: ${dim.pad};
+      border: 1.5px solid #000;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #fff;
+      ${rotateCss}
+    }
+    .info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      text-align: right;
+      gap: 3px;
+      min-width: 0;
+    }
+    .brand {
+      font-size: ${dim.titlePx};
+      font-weight: 900;
+      line-height: 1.15;
+    }
+    .branch-pill {
+      font-size: ${dim.branchPx};
+      font-weight: 900;
+      border: 1.5px solid #000;
+      border-radius: 5px;
+      padding: 2px 7px;
+      line-height: 1.15;
+    }
+    .hint {
+      font-size: ${dim.subPx};
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .qr-box {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #000;
+      border-radius: 5px;
+      padding: 2px;
+      background: #fff;
+    }
+    .qr-box img {
+      width: ${dim.qrPx}px;
+      height: ${dim.qrPx}px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="sticker">
+    <div class="info">
+      <div class="brand">صيدلية الدواء • Al-Dawaa</div>
+      <div class="branch-pill">فرع ${activeBranch} | Branch ${activeBranch}</div>
+      <div class="hint">امسح الباركود لرفع المستندات<br/>Scan QR to upload files</div>
+    </div>
+    <div class="qr-box">
+      <img src="${qrDataUrl}" alt="QR Code" />
+    </div>
+  </div>
+</body>
+</html>`;
+
+  let iframe = document.getElementById('qrPrintIframe');
+  if (!iframe) {
+    iframe = document.createElement('iframe');
+    iframe.id = 'qrPrintIframe';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    document.body.appendChild(iframe);
+  }
+  const doc = iframe.contentDocument || iframe.contentWindow.document;
+  doc.open();
+  doc.write(stickerHtml);
+  doc.close();
+
+  setTimeout(() => {
+    if (iframe.contentWindow) {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    }
+  }, 150);
+}
+
 // ==========================================================================
 // File Preview Modal (Lightbox / PDF)
 // ==========================================================================
@@ -2390,9 +2612,14 @@ function attachEventListeners() {
   }
 
   // QR Modal
+  initQrPrintControls();
   DOM.btnShowQr.addEventListener('click', () => DOM.modalQr.classList.remove('hidden'));
   DOM.btnCloseQrModal.addEventListener('click', () => DOM.modalQr.classList.add('hidden'));
   DOM.btnPrintQr.addEventListener('click', () => window.print());
+  const btnPrintQrSticker = document.getElementById('btn-print-qr-sticker');
+  if (btnPrintQrSticker) {
+    btnPrintQrSticker.addEventListener('click', () => executePrintQrSticker());
+  }
 
   DOM.btnDownloadQr.addEventListener('click', () => {
     if (!qrDataUrl) return;
@@ -2436,12 +2663,28 @@ function attachEventListeners() {
     DOM.btnSubmitBranch.addEventListener('click', () => handleBranchSubmit());
   }
   if (DOM.inputBranchCode) {
+    let branchAutoTimer = null;
     DOM.inputBranchCode.addEventListener('input', () => {
       updateModalBranchUrls();
+      clearTimeout(branchAutoTimer);
+      branchAutoTimer = setTimeout(() => {
+        const val = DOM.inputBranchCode.value.trim();
+        if (val) {
+          applyBranchSelection(val, { closeModal: false, showNotice: false, syncInput: false });
+        }
+      }, 300);
+    });
+    DOM.inputBranchCode.addEventListener('change', () => {
+      clearTimeout(branchAutoTimer);
+      const val = DOM.inputBranchCode.value.trim();
+      if (val) {
+        applyBranchSelection(val, { closeModal: false, showNotice: false, syncInput: true });
+      }
     });
     DOM.inputBranchCode.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        clearTimeout(branchAutoTimer);
         handleBranchSubmit();
       }
     });
