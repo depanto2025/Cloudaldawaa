@@ -705,7 +705,7 @@ function updateBranchBadges() {
 }
 
 function updateModalBranchUrls(branchCode = null) {
-  const raw = branchCode || (DOM.inputBranchCode ? DOM.inputBranchCode.value : '') || getAdminBranch() || '66';
+  const raw = branchCode || (DOM.inputBranchCode ? DOM.inputBranchCode.value : '') || getAdminBranch() || '741';
   const code = normalizeBranchCode(raw);
   const origin = window.location.origin;
   const path = window.location.pathname;
@@ -733,7 +733,7 @@ function syncUrlBranchParam(cleanBranch) {
 }
 
 async function applyBranchSelection(branchParam = null, { closeModal = false, showNotice = false, syncInput = true } = {}) {
-  const raw = (branchParam !== null ? branchParam : (DOM.inputBranchCode ? DOM.inputBranchCode.value : '66')).toString().trim();
+  const raw = (branchParam !== null ? branchParam : (DOM.inputBranchCode ? DOM.inputBranchCode.value : '741')).toString().trim();
   if (!raw) return null;
   const code = normalizeBranchCode(raw);
   const prevInput = DOM.inputBranchCode ? DOM.inputBranchCode.value : '';
@@ -2652,6 +2652,13 @@ function attachEventListeners() {
   // Pharmacy Branch Switcher Modal
   if (DOM.btnSwitchBranch) {
     DOM.btnSwitchBranch.addEventListener('click', openBranchModal);
+  }
+  const btnClientChangeBranch = document.getElementById('btn-client-change-branch');
+  if (btnClientChangeBranch) {
+    btnClientChangeBranch.addEventListener('click', openBranchModal);
+  }
+  if (DOM.clientBranchBadge) {
+    DOM.clientBranchBadge.addEventListener('click', openBranchModal);
   }
   if (DOM.btnCloseBranch) {
     DOM.btnCloseBranch.addEventListener('click', closeBranchModal);

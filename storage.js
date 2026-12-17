@@ -199,7 +199,7 @@ class CloudStorageManager {
   // Branch / Pharmacy Multi-Tenancy helpers
   normalizeBranchCode(raw) {
     const str = (raw ?? '').toString().trim();
-    if (!str) return '66';
+    if (!str) return '741';
     if (str.toLowerCase() === 'all') return 'all';
     const digits = str.replace(/^[^0-9]+/, '').replace(/^0+(?=\d)/, '');
     if (digits && /^\d+$/.test(digits)) {
@@ -219,10 +219,10 @@ class CloudStorageManager {
           return clean;
         }
         const stored = localStorage.getItem(STORAGE_KEYS.CLIENT_BRANCH);
-        return stored ? this.normalizeBranchCode(stored) : '66';
+        return stored ? this.normalizeBranchCode(stored) : '741';
       }
     } catch (e) {}
-    return '66';
+    return '741';
   }
 
   getAdminBranch() {
@@ -236,10 +236,10 @@ class CloudStorageManager {
           return clean;
         }
         const stored = localStorage.getItem(STORAGE_KEYS.ADMIN_BRANCH);
-        return stored ? this.normalizeBranchCode(stored) : '66';
+        return stored ? this.normalizeBranchCode(stored) : '741';
       }
     } catch (e) {}
-    return '66';
+    return '741';
   }
 
   setAdminBranch(branchId) {
@@ -254,7 +254,7 @@ class CloudStorageManager {
 
   // Upload file (Supabase or LocalStorage Mock)
   async uploadFile(file, clientName = '', onProgress = () => {}, branchId = null) {
-    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '66');
+    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '741');
     const deviceId = getOrCreateDeviceId();
     const sessionId = this.getSessionId();
     const now = Date.now();
@@ -360,7 +360,7 @@ class CloudStorageManager {
   // Upload to local storage with Blob URL
   async uploadLocalDemo(file, clientName, onProgress, branchId = null) {
     onProgress(30);
-    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '66');
+    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '741');
     const deviceId = getOrCreateDeviceId();
     const sessionId = this.getSessionId();
     const now = Date.now();
@@ -429,6 +429,16 @@ class CloudStorageManager {
 
         const { data, error } = await query.order('created_at', { ascending: false });
 
+        const inferItemBranch = (item) => {
+          if (item.branch_id) return this.normalizeBranchCode(item.branch_id);
+          const sp = (item.storage_path || '').toString().trim();
+          const parts = sp.split('/');
+          if (parts.length >= 3 && parts[0] && !parts[0].startsWith('DEV-')) {
+            return this.normalizeBranchCode(parts[0]);
+          }
+          return '66';
+        };
+
         if (!error && data) {
           return data.map((item) => ({
             id: item.id,
@@ -441,10 +451,10 @@ class CloudStorageManager {
             url: item.public_url || '',
             createdAt: new Date(item.created_at).getTime(),
             expiresAt: item.expires_at ? new Date(item.expires_at).getTime() : new Date(item.created_at).getTime() + getTtlMsForMime(item.mime_type),
-            branchId: item.branch_id || '66'
+            branchId: inferItemBranch(item)
           }));
         } else if (error && (error.message.includes('branch_id') || error.code === '42703')) {
-          // Fallback if branch_id doesn't exist in DB yet
+          // Fallback if branch_id column doesn't exist in DB yet: infer branch from storage_path and filter
           const fallback = await this.supabaseClient
             .from('uploaded_files')
             .select('*')
@@ -452,7 +462,7 @@ class CloudStorageManager {
             .order('created_at', { ascending: false });
 
           if (!fallback.error && fallback.data) {
-            return fallback.data.map((item) => ({
+            let mapped = fallback.data.map((item) => ({
               id: item.id,
               sessionId: item.session_id,
               deviceId: item.device_id,
@@ -463,8 +473,12 @@ class CloudStorageManager {
               url: item.public_url || '',
               createdAt: new Date(item.created_at).getTime(),
               expiresAt: item.expires_at ? new Date(item.expires_at).getTime() : new Date(item.created_at).getTime() + getTtlMsForMime(item.mime_type),
-              branchId: item.branch_id || '66'
+              branchId: inferItemBranch(item)
             }));
+            if (branch && branch !== 'all') {
+              mapped = mapped.filter((item) => item.branchId === branch);
+            }
+            return mapped;
           }
         }
       } catch (err) {
@@ -488,7 +502,7 @@ class CloudStorageManager {
 
   // Get files uploaded by current device in this session
   async getClientFiles(branchId = null) {
-    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '66');
+    const branch = this.normalizeBranchCode(branchId || this.getClientBranch() || '741');
     const all = await this.getAllActiveFiles(branch);
     const deviceId = getOrCreateDeviceId();
     const sessionId = this.getSessionId();
